@@ -23,8 +23,8 @@ ZONE_FOR_DEFENDERS = dict(zip(ZONE_NAMES, ["near their goal", "their third", "th
                                            "our half", "our third", "near our goal"]))
 
 
-def board_data(throws: pd.DataFrame, positions: pd.DataFrame) -> list[dict]:
-    t = throw_table(throws, positions)
+def board_data(throws: pd.DataFrame, positions: pd.DataFrame, grid: np.ndarray) -> list[dict]:
+    t = throw_table(throws, positions, grid)
     p = frames(throws, positions)
     out = []
     for r in t.sort_values(["defending_team_name", "match_id", "period", "minute"]).itertuples():
@@ -47,8 +47,9 @@ def board_data(throws: pd.DataFrame, positions: pd.DataFrame) -> list[dict]:
 
 def write_board(cache: str | Path, out: str | Path = "board.html") -> Path:
     throws, positions = load(cache)
-    model = fit_all(throws, positions)
-    data = board_data(throws, positions)
+    grid = pd.read_csv(Path(cache) / "epv_grid.csv", index_col=0).values
+    model = fit_all(throws, positions, grid)
+    data = board_data(throws, positions, grid)
     html = (Path(__file__).parent / "board_template.html").read_text()
     html = html.replace("/*MODEL*/null", json.dumps(model, default=float)).replace("/*DATA*/[]", json.dumps(data))
     out = Path(out)

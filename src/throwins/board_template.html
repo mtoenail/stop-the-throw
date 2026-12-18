@@ -54,6 +54,8 @@
       <span><i style="background:#fff;border:2px solid var(--att)"></i>thrower</span>
       <span><i style="background:transparent;border:2px dashed var(--line)"></i>15 m</span>
       <span><i style="background:transparent;border:2px solid #fff;opacity:.5"></i>first touch, real</span>
+      <span><i style="background:transparent;border:2px solid #facc15"></i>open threat</span>
+      <span><i style="background:transparent;border:2px dashed var(--def)"></i>where we stood</span>
     </div>
   </div>
   <aside>
@@ -63,7 +65,21 @@
       <div class="bar"><div class="fill" id="pbfill"></div><div class="tick" id="pbwas" title="as it was"></div><div class="tick league" id="pbleague" title="league"></div></div>
       <div class="row muted"><span>as it was <b id="was"></b></span><span>league <b id="league"></b></span></div>
       <div class="row" style="margin-top:8px"><span>Us within 15 m</span><b id="n15"></b></div>
+      <div class="row"><span>Their threat left open</span><b id="open"></b></div>
       <div class="row"><span>What happened</span><b id="outcome"></b></div>
+    </div>
+    <div class="card">
+      <div class="k">Best shape</div>
+      <div class="row" style="margin-top:6px"><span>players going to the ball</span><b id="npv"></b></div>
+      <input type="range" id="npress" min="0" max="6" step="1" value="3">
+      <div class="row"><span>they may move up to</span><b id="maxv"></b></div>
+      <input type="range" id="maxmove" min="2" max="25" step="1" value="12">
+      <div class="row"><span>everyone else holds shape within</span><b id="holdv"></b></div>
+      <input type="range" id="hold" min="0" max="10" step="1" value="4">
+      <div class="row"><span>they can step</span><b id="stepv"></b></div>
+      <input type="range" id="reach" min="0" max="4" step="0.5">
+      <button id="best" class="primary" style="width:100%;margin-top:8px">Find our best shape</button>
+      <div class="row muted" style="margin-top:6px"><span id="bestnote"></span></div>
     </div>
     <div class="card">
       <div class="k">Who they throw to</div>
@@ -120,9 +136,36 @@ function ballBack() {
   const c = MODEL.ball_back.coef, s = MODEL.sigma_m;
   let pr = 0;
   for (const d of outfieldDef()) pr += Math.exp(-((d.x - cur.ball_x) ** 2 + (d.y - 34) ** 2) / (2 * s * s));
-  let u = c.const + c.log_delay * cur.log_delay + c.pressure * pr;
+  pr = Math.min(pr, MODEL.range.pressure_max);
+  const op = Math.max(openThreat(+$("reach").value), MODEL.range.open_threat_min);
+  let u = c.const + c.log_delay * cur.log_delay + c.pressure * pr + c.open_threat * op;
   const z = cur.zone; if (z !== ZONES[0]) u += c["zone:" + z];
   return 1 / (1 + Math.exp(-u));
+}
+function gridV(x, y) {
+  const gx = MODEL.grid_x, gy = MODEL.grid_y, ay = Math.abs(y);
+  let i = 0; while (i < gx.length - 2 && x >= gx[i + 1]) i++;
+  let j = 0; while (j < gy.length - 2 && ay >= gy[j + 1]) j++;
+  return MODEL.grid[i][j];
+}
+const ANG = [...Array(12).keys()].map(k => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)]);
+function attackers() { return pos.filter(a => !a.def && a.role !== "GK" && a.id !== cur.thrower); }
+// each attacker steps up to `reach` m to where (EPV there) x (how free) is highest
+function openThreat(reach, detail) {
+  const defs = outfieldDef(), m2 = 2 * MODEL.mark_m ** 2;
+  let open = 0, all = 0;
+  for (const a of attackers()) {
+    let best = -1;
+    for (const [cx, cy] of [[0, 0], ...ANG]) {
+      const x = a.x + cx * reach, y = Math.max(-34, Math.min(34, a.y + cy * reach));
+      let sp = 1e9; for (const d of defs) sp = Math.min(sp, (x - d.x) ** 2 + (y - d.y) ** 2);
+      const v = gridV(x, y) * (1 - Math.exp(-sp / m2));
+      if (v > best) best = v;
+    }
+    open += best; all += gridV(a.x, a.y);
+    if (detail) a.open = best;
+  }
+  return all > 0 ? open / all : 0;
 }
 function nearestDef(a) {
   let best = null, bd = 1e9;
@@ -155,6 +198,22 @@ function render() {
     if (o.p < .04) continue;
     el("line", {x1: bx, y1: by, x2: SX(o.a.x), y2: SY(o.a.y), stroke: "var(--att)", "stroke-width": .25 + 1.6 * o.p,
                 "stroke-opacity": .35 + .65 * o.p, "stroke-linecap": "round"}, layer);
+  }
+  // where we stood, if moved
+  for (const p of pos) {
+    if (!p.def) continue;
+    const s0 = cur.start.find(q => q.id === p.id);
+    if (Math.hypot(s0.x - p.x, s0.y - p.y) < .5) continue;
+    el("line", {x1: SX(s0.x), y1: SY(s0.y), x2: SX(p.x), y2: SY(p.y), stroke: "var(--def)", "stroke-width": .2, "stroke-dasharray": ".6 .5"}, layer);
+    el("circle", {cx: SX(s0.x), cy: SY(s0.y), r: 1.05, fill: "none", stroke: "var(--def)", "stroke-width": .25, "stroke-dasharray": ".6 .4"}, layer);
+  }
+  // who marks whom (nearest of us within 4 m) and the threat left open
+  openThreat(+$("reach").value, true);
+  for (const a of attackers()) {
+    const [d, dd] = nearestDef(a);
+    if (d && dd < 4) el("line", {x1: SX(a.x), y1: SY(a.y), x2: SX(d.x), y2: SY(d.y), stroke: "var(--def)", "stroke-width": .35, "stroke-opacity": .9}, layer);
+    if (a.open > .004) el("circle", {cx: SX(a.x), cy: SY(a.y), r: 1.6 + 2.4 * Math.sqrt(a.open / .05), fill: "none",
+                                      stroke: "#facc15", "stroke-width": .3, "stroke-opacity": Math.min(1, .3 + a.open * 12)}, layer);
   }
   if (showReal) for (const p of pos) {
     if (p.xt == null) continue;
@@ -189,6 +248,7 @@ function panel(opts) {
   $("pbleague").style.left = (MODEL.league_ball_back * 100) + "%";
   $("was").textContent = cur.was.toFixed(2);
   $("league").textContent = MODEL.league_ball_back.toFixed(2);
+  $("open").textContent = openThreat(+$("reach").value).toFixed(2);
   $("n15").textContent = outfieldDef().filter(d => Math.hypot(d.x - cur.ball_x, d.y - 34) < 15).length;
   $("outcome").textContent = cur.lost ? (cur.intercepted ? "we cut it out" : `won back after ${cur.seconds_to_loss.toFixed(1)} s`) : "they kept it";
   $("opts").innerHTML = opts.slice(0, 5).map(o =>
@@ -247,13 +307,58 @@ function play() {
   requestAnimationFrame(step);
 }
 
+// ------------------------------------------------------------ best shape
+// Simulated annealing over our outfield players. Each may move at most `maxmove` m from where
+// he really stood, must stay on the pitch and 2 m from the throw (Law 15). Objective: ball-back chance.
+function bestShape() {
+  if (anim) return;
+  const bx = cur.ball_x, by = 34;
+  const movers = pos.filter(p => p.def && p.role !== "GK");
+  const home = movers.map(p => cur.start.find(q => q.id === p.id));
+  // the players nearest the ball where they really stood go to the ball; the rest hold shape
+  const order = home.map((h, i) => [Math.hypot(h.x - bx, h.y - by), i]).sort((a, b) => a[0] - b[0]);
+  const lim = new Array(movers.length).fill(+$("hold").value);
+  order.slice(0, +$("npress").value).forEach(([, i]) => lim[i] = +$("maxmove").value);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const place = (p, h, x, y, M) => {
+    let dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy);
+    if (d > M) { dx *= M / Math.max(d, 1e-9); dy *= M / Math.max(d, 1e-9); }
+    x = Math.max(-52, Math.min(52, h.x + dx)); y = Math.max(-33.5, Math.min(33.5, h.y + dy));
+    const db = Math.hypot(x - bx, y - by);
+    if (db < 2) { x = bx + (x - bx) / Math.max(db, .01) * 2; y = by - Math.abs(y - by) / Math.max(db, .01) * 2; }
+    p.x = x; p.y = y;
+  };
+  movers.forEach((p, i) => { p.x = home[i].x; p.y = home[i].y; p.vx = 0; p.vy = 0; });
+  const was = ballBack();
+  let best = was, bestPos = movers.map(p => [p.x, p.y]);
+  for (let r = 0; r < 3; r++) {
+    movers.forEach((p, i) => { p.x = home[i].x; p.y = home[i].y; });
+    let cur_ = ballBack(), T = .03;
+    for (let it = 0; it < 2500; it++) {
+      const i = Math.floor(rnd() * movers.length), p = movers[i], ox = p.x, oy = p.y;
+      const s = 1 + 5 * (1 - it / 2500);
+      if (lim[i] === 0) continue;
+      place(p, home[i], p.x + gauss() * s, p.y + gauss() * s, lim[i]);
+      if (pos.some(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 1.2)) { p.x = ox; p.y = oy; continue; }
+      const v = ballBack();
+      if (v >= cur_ || rnd() < Math.exp((v - cur_) / T)) { cur_ = v; if (v > best) { best = v; bestPos = movers.map(q => [q.x, q.y]); } }
+      else { p.x = ox; p.y = oy; }
+      T *= .998;
+    }
+  }
+  movers.forEach((p, i) => { p.x = bestPos[i][0]; p.y = bestPos[i][1]; });
+  $("bestnote").textContent = `${was.toFixed(2)} as they stood → ${best.toFixed(2)}`;
+  render();
+}
+
 // ------------------------------------------------------------ pickers
 function load(i) {
   cur = DATA[i]; anim = null;
   pos = cur.players.map(([id, name, role, def, x, y, vx, vy, xt, yt]) => ({id, name, role, def: !!def, x, y, vx, vy, xt, yt}));
   cur.start = pos.map(p => ({...p}));
   cur.was = ballBack();
-  $("space").textContent = "-";
+  $("space").textContent = "-"; $("bestnote").textContent = "";
   render();
 }
 function fillThrows() {
@@ -269,13 +374,17 @@ $("team").onchange = fillThrows;
 $("throw").onchange = () => load(+$("throw").value);
 $("reset").onclick = () => { pos = cur.start.map(p => ({...p})); anim = null; $("space").textContent = "-"; render(); };
 $("play").onclick = play;
+$("best").onclick = bestShape;
+$("reach").value = MODEL.reach_m;
+const sliders = () => { $("maxv").textContent = $("maxmove").value + " m"; $("holdv").textContent = $("hold").value + " m"; $("npv").textContent = $("npress").value; $("stepv").textContent = (+$("reach").value).toFixed(1) + " m"; };
+$("maxmove").oninput = sliders; $("hold").oninput = sliders; $("npress").oninput = sliders; $("reach").oninput = () => { sliders(); render(); }; sliders();
 $("real").onclick = () => { showReal = !showReal; $("real").textContent = showReal ? "Hide real first-touch positions" : "Show where they really were at first touch"; render(); };
 $("lag").value = MODEL.flight.marker_lag_s;
 const lagText = () => $("lagv").textContent = (+$("lag").value).toFixed(1) + " s";
 $("lag").oninput = lagText; lagText();
 $("spd").textContent = MODEL.flight.marker_speed_mps.toFixed(2) + " m/s";
 const ch = MODEL.checks;
-$("about").innerHTML = `${MODEL.throws} throw-ins, 20 A-League matches. Ball-back chance from where the throw is, how long it took, and how close our outfield players are to the ball (held-out AUC ${ch.auc_zone_delay_pressure} v ${ch.auc_zone_delay} without our players). Throw choice: held-out top pick right ${ch.choice_top1_with_space} of the time (${ch.choice_mean_options} options). Reaction delay and run speed are the ones we measured for the defender nearest the receiver.`;
+$("about").innerHTML = `${MODEL.throws} throw-ins, 20 A-League matches. Scores never go past the best 5% of real throws. Ball-back chance from where the throw is, how long it took, how close our outfield players are to the ball, and how much of their threat (SkillCorner EPV where each attacker stands, after a ${MODEL.reach_m} m step) we leave open (held-out AUC ${ch.auc_zone_delay_pressure_open} v ${ch.auc_zone_delay} without our players). Throw choice: held-out top pick right ${ch.choice_top1_with_space} of the time (${ch.choice_mean_options} options). Reaction delay and run speed are the ones we measured for the defender nearest the receiver.`;
 drawPitch(); fillThrows();
 </script>
 </body>

@@ -2,7 +2,7 @@
 
 **Jeff Reuben and Brian Lawrence.** PySport x SkillCorner Analytics Cup 2.0, football. Video: *link to add*
 
-A defending coach has to decide, 20 to 40 times a game, how many players to send at a throw-in. Stone, Smith and Barry (2021) studied every Premier League throw-in from 2018-19. They found that backward throws are kept far more often than forward ones, and suggested pressing high to take away the short throw. With event data they could not test it, because event data does not record where the defenders stand. Freeze-frames often miss part of the box (Greenhalgh and Anghel, Hudl 2025). SkillCorner tracking shows all 22 players at the moment of the throw, so we can count them.
+How many players should we send at a throw-in? Stone, Smith and Barry (2021) studied every Premier League throw-in from 2018-19. They found that backward throws are kept far more often than forward ones, and suggested pressing high to take away the short throw. With event data they could not test it, because event data does not record where the defenders stand. SkillCorner tracking shows all 22 players at the moment of the throw, so we can count them.
 
 ## Method
 
@@ -22,7 +22,7 @@ A defending coach has to decide, 20 to 40 times a game, how many players to send
 - **The exception is near your own goal.** There, throws often go long into the box, and sending players does not help (0.52 with 0 to 2 committed, 0.38 with 5+).
 - **No cost found.** The throwing team had a shot within the window after 0.013 of throws when we sent 5+, against 0.016 when we sent 0 to 2.
 
-**The throw is decided before it is taken.** Once you know who received it, his space at release predicts the outcome better than the head count (AUC 0.76 v 0.71). But the receiver is hard to call in advance: our choice model picks the right man only 0.46 of the time. Our nearest player starts moving at once (about 0.0 s delay, 2.75 m/s), and space at first touch adds nothing beyond the positions at release. So the usable rule is bodies around the ball, set before the throw.
+**Marking the dangerous men matters too.** We weight each attacker by SkillCorner EPV where he stands, let him step 1 m to get free, and measure the share of that threat we leave open. It predicts ball back on top of the head count (−4.6 log-odds per unit, p < 0.001; held-out AUC 0.73). The two are almost uncorrelated (r = −0.06): crowd the ball *and* mark the threat. Bigger steps (2–3 m) predicted worse. Space at first touch adds nothing beyond positions at release, so the throw is decided before it is taken.
 
 ## The board
 
@@ -31,13 +31,14 @@ A defending coach has to decide, 20 to 40 times a game, how many players to send
 `throwins-board` writes one HTML page from your copy of the data:
 
 - **Pick a real throw**, filtered by their team.
-- **Drag our players.** The ball-back chance, our players within 15 m and the thrower's likely targets update live. Line width shows how likely each target is.
+- **Drag our players.** The ball-back chance, our players within 15 m and the thrower's likely targets update live.
 - **Play the throw.** The ball goes to the likeliest receiver. Attackers keep their real runs, and our nearest player closes him down after the delay set on a slider.
+- **Find our best shape.** Choose how many players go to the ball and how far they may move, and how close everyone else holds their shape. Simulated annealing then moves our players, 2 m from the thrower (Law 15) and 1.2 m from anyone, to maximise ball back. Scores never go past the best 5% of real throws.
 - **See what really happened** at first touch.
 
-The board runs on three models:
+Models:
 
-- **Ball back:** a logit on zone, log delay and pressure. Pressure is Σ exp(−d²/200) over our outfield players, d in metres from the ball: a smooth "within 15 m", so the number moves as you drag.
+- **Ball back:** a logit on zone, log delay, pressure (Σ exp(−d²/200) over our outfielders, d = metres from the ball) and open threat.
 - **Who gets it:** a conditional logit on log distance, metres forward or back, and space.
 - **Flight:** movement during the throw's flight, fitted on real flights.
 
@@ -63,13 +64,12 @@ Works on any SkillCorner match folder. No data is stored here; keep the board fi
 ## Limits
 
 - **Small sample.** 501 throws, one league; every rate shows its count.
-- **Association, not proof of cause.** Teams that send more players may be better in other ways. The held-out test and the 19-of-20 consistency make the link hard to dismiss, but do not prove it.
-- **The board is a sketch.** Attackers keep their real runs and do not re-plan around a moved defender.
+- **Association, not cause.** Teams that send more players may be better in other ways.
+- **The board is a sketch.** Attackers step 1 m and re-pick their target, but do not re-plan their runs. The best shape is the model's best, not a tested plan.
 
 ## References
 
 - Stone, J.A., Smith, A., Barry, A. (2021). The undervalued set piece: analysis of soccer throw-ins during the English Premier League 2018-2019 season. *IJSSC* 16(3).
-- Greenhalgh, S., Anghel, D. (2025). Defending the Long Throw: a dual model framework for minimising defensive risk. Hudl Performance Insights.
 - SkillCorner open data: https://github.com/SkillCorner/opendata
 
 MIT licence.

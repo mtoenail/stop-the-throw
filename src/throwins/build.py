@@ -154,6 +154,27 @@ def match_throws(match_dir: Path, tracking_dir: Path) -> tuple[pd.DataFrame, pd.
     return pd.DataFrame(rows), pd.DataFrame(pos)
 
 
+GRID_X = np.linspace(-52.5, 52.5, 22)   # 21 bins along the pitch
+GRID_Y = np.linspace(0, 34, 8)          # 7 bins from the middle to the touchline (|y|)
+
+
+def epv_grid(matches_dir) -> pd.DataFrame:
+    """Mean SkillCorner possession EPV (for the team on the ball) by pitch area.
+
+    Event x/y are already turned so the team on the ball attacks +x; y is folded (|y|).
+    """
+    rows = []
+    for f in sorted(Path(matches_dir).glob("*/*_dynamic_events.csv")):
+        e = pd.read_csv(f, low_memory=False, usecols=["event_type", "x_start", "y_start", "possession_epv_for_start"])
+        rows.append(e[e.event_type == "player_possession"].dropna(subset=["possession_epv_for_start"]))
+    e = pd.concat(rows)
+    xi = np.clip(np.digitize(e.x_start, GRID_X) - 1, 0, len(GRID_X) - 2)
+    yi = np.clip(np.digitize(e.y_start.abs(), GRID_Y) - 1, 0, len(GRID_Y) - 2)
+    g = e.groupby([xi, yi]).possession_epv_for_start.mean().unstack()
+    g.index.name, g.columns.name = "x_bin", "y_bin"
+    return g.round(4)
+
+
 def build(matches_dir, tracking_dir, out=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """All matches in ``matches_dir`` (one folder per match id)."""
     T, P = [], []
@@ -166,6 +187,7 @@ def build(matches_dir, tracking_dir, out=None) -> tuple[pd.DataFrame, pd.DataFra
         Path(out).mkdir(parents=True, exist_ok=True)
         throws.to_csv(Path(out) / "throws.csv", index=False)
         positions.to_csv(Path(out) / "positions.csv", index=False)
+        epv_grid(matches_dir).to_csv(Path(out) / "epv_grid.csv")
     return throws, positions
 
 

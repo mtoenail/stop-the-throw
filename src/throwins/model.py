@@ -12,6 +12,10 @@
                 drifts away from his nearest defender. Defenders run at the receiver after a
                 reaction delay. Fitted by least squares / grid search.
 
+Ball back also uses "open threat": each attacker may step 1 m to where SkillCorner EPV x how free
+he is (1 - exp(-d^2 / 18), d = metres to our nearest outfield player) is highest; open threat is the
+sum of that over attackers divided by their total EPV. Reaches of 2-3 m predicted worse held out.
+
 Held-out checks (5 folds by match) are in ``checks``; numbers are written to model.json.
 """
 from __future__ import annotations
@@ -23,9 +27,11 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from .build import ZONE_NAMES
+from .build import GRID_X, GRID_Y, ZONE_NAMES
 
 SIGMA = 10.0
+REACH = 1.0     # metres an attacker may step to get free (larger reaches predicted worse)
+MARK = 3.0      # metres: scale of "marked" in 1 - exp(-d^2 / (2 * 3^2))
 MAX_FLIGHT = 4.0
 CHOICE_COLS = ["log_d", "fwd_pos", "fwd_neg", "space"]
 
@@ -48,6 +54,33 @@ def pressure(p: pd.DataFrame) -> pd.Series:
     return w.groupby([d.match_id, d.event_id]).sum().rename("pressure")
 
 
+def grid_value(grid: np.ndarray, x, y) -> np.ndarray:
+    xi = np.clip(np.digitize(x, GRID_X) - 1, 0, len(GRID_X) - 2)
+    yi = np.clip(np.digitize(np.abs(y), GRID_Y) - 1, 0, len(GRID_Y) - 2)
+    return grid[xi, yi]
+
+
+def open_threat(p: pd.DataFrame, grid: np.ndarray, reach: float = REACH, mark: float = MARK) -> pd.Series:
+    """Share of the attackers' EPV that is left open, after each attacker steps up to `reach` m
+    to the spot where (EPV there) x (how free he is) is highest. 0 = all marked, 1 = all free."""
+    ang = np.linspace(0, 2 * np.pi, 12, endpoint=False)
+    step = np.r_[[[0.0, 0.0]], np.c_[np.cos(ang), np.sin(ang)] * reach]
+    out = {}
+    for key, g in p.groupby(["match_id", "event_id"]):
+        a = g[~g.defending & (g.role != "GK") & (g.player_id != g.thrower)][["x", "y"]].values
+        d = g[g.defending & (g.role != "GK")][["x", "y"]].values
+        if len(a) == 0 or len(d) == 0:
+            continue
+        c = a[:, None, :] + step[None, :, :]
+        c[..., 1] = c[..., 1].clip(-34, 34)
+        sp = np.sqrt(((c[:, :, None, :] - d[None, None, :, :]) ** 2).sum(-1)).min(-1)
+        val = grid_value(grid, c[..., 0], c[..., 1]) * (1 - np.exp(-sp ** 2 / (2 * mark ** 2)))
+        out[key] = val.max(1).sum() / grid_value(grid, a[:, 0], a[:, 1]).sum()
+    s = pd.Series(out, name="open_threat")
+    s.index.names = ["match_id", "event_id"]
+    return s
+
+
 def options(p: pd.DataFrame) -> pd.DataFrame:
     """One row per possible receiver (thrower's outfield team-mates) with choice features."""
     a = p[~p.defending & (p.role != "GK") & (p.player_id != p.thrower)].copy()
@@ -66,9 +99,13 @@ def options(p: pd.DataFrame) -> pd.DataFrame:
     return a
 
 
-def throw_table(throws: pd.DataFrame, positions: pd.DataFrame) -> pd.DataFrame:
-    t = throws.merge(pressure(frames(throws, positions)).reset_index(), on=["match_id", "event_id"], how="left")
+def throw_table(throws: pd.DataFrame, positions: pd.DataFrame, grid: np.ndarray | None = None) -> pd.DataFrame:
+    p = frames(throws, positions)
+    t = throws.merge(pressure(p).reset_index(), on=["match_id", "event_id"], how="left")
     t["pressure"] = t.pressure.fillna(0)
+    if grid is not None:
+        t = t.merge(open_threat(p, grid).reset_index(), on=["match_id", "event_id"], how="left")
+        t["open_threat"] = t.open_threat.fillna(t.open_threat.mean())
     t["log_delay"] = np.log1p(t.delay.clip(lower=0))
     return t
 
@@ -79,7 +116,7 @@ def _zone_X(t: pd.DataFrame, cols: list[str]) -> np.ndarray:
     return np.column_stack([np.ones(len(t)), z, t[cols].values])
 
 
-def fit_ball_back(t: pd.DataFrame, cols=("log_delay", "pressure")) -> dict:
+def fit_ball_back(t: pd.DataFrame, cols=("log_delay", "pressure", "open_threat")) -> dict:
     import statsmodels.api as sm
     X = _zone_X(t, list(cols))
     r = sm.Logit(t.lost.astype(float).values, X).fit(
@@ -91,7 +128,7 @@ def fit_ball_back(t: pd.DataFrame, cols=("log_delay", "pressure")) -> dict:
 def predict_ball_back(model: dict, t: pd.DataFrame) -> np.ndarray:
     c = model["coef"]
     u = c["const"] + sum(c[f"zone:{z}"] * (t.zone.astype(str) == z) for z in ZONE_NAMES[1:])
-    u = u + c["log_delay"] * t.log_delay + c["pressure"] * t.pressure
+    u = u + sum(c[k] * t[k] for k in ("log_delay", "pressure", "open_threat") if k in c)
     return 1 / (1 + np.exp(-np.asarray(u, float)))
 
 
@@ -159,7 +196,10 @@ def checks(t: pd.DataFrame, opts: pd.DataFrame, seeds: int = 10) -> dict:
     out = {}
     y = t.lost.astype(int).values
     for name, cols in {"zone_delay": ["log_delay"], "zone_delay_committed": ["log_delay", "committed"],
-                       "zone_delay_pressure": ["log_delay", "pressure"]}.items():
+                       "zone_delay_pressure": ["log_delay", "pressure"],
+                       "zone_delay_pressure_open": ["log_delay", "pressure", "open_threat"]}.items():
+        if any(c not in t for c in cols):
+            continue
         aucs = []
         for s in range(seeds):
             f = _folds(t.match_id.values, 5, s)
@@ -190,16 +230,20 @@ def checks(t: pd.DataFrame, opts: pd.DataFrame, seeds: int = 10) -> dict:
     return out
 
 
-def fit_all(throws: pd.DataFrame, positions: pd.DataFrame, out: str | Path | None = None) -> dict:
-    t = throw_table(throws, positions)
+def fit_all(throws: pd.DataFrame, positions: pd.DataFrame, grid: np.ndarray, out: str | Path | None = None) -> dict:
+    t = throw_table(throws, positions, grid)
     p = frames(throws, positions)
     opts = options(p)
     model = {
-        "sigma_m": SIGMA,
+        "sigma_m": SIGMA, "reach_m": REACH, "mark_m": MARK, "grid": np.round(grid, 4).tolist(),
+        "grid_x": GRID_X.tolist(), "grid_y": GRID_Y.tolist(),
         "ball_back": fit_ball_back(t),
         "choice": fit_choice(opts),
         "flight": fit_flight(p, opts),
         "checks": checks(t, opts),
+        # the board never scores a shape beyond what real throws reached (5th-95th percentile)
+        "range": {"pressure_max": round(float(t.pressure.quantile(.95)), 3),
+                  "open_threat_min": round(float(t.open_threat.quantile(.05)), 3)},
         "throws": int(len(t)),
         "league_ball_back": round(float(t.lost.mean()), 3),
     }
