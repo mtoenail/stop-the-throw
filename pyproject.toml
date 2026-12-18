@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "throwins"
+version = "0.1.0"
+description = "How many players to commit when defending a throw-in, from SkillCorner tracking and event data"
+readme = "README.md"
+license = {file = "LICENSE.md"}
+authors = [{name = "Jeff Reuben"}, {name = "Brian Lawrence"}]
+requires-python = ">=3.10"
+dependencies = ["pandas>=2", "numpy", "matplotlib", "scikit-learn", "statsmodels"]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.30", "plotly>=5"]
+test = ["pytest"]
+
+[project.scripts]
+throwins-build = "throwins.build:main"
+throwins-board = "throwins.board:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+throwins = ["*.html"]
