@@ -89,9 +89,12 @@
       <input type="range" id="maxmove" min="2" max="25" step="1" value="12">
       <div class="row"><span>everyone else holds shape within</span><b id="holdv"></b></div>
       <input type="range" id="hold" min="0" max="10" step="1" value="4">
-      <div class="row"><span>they can step</span><b id="stepv"></b></div>
+      <div class="row"><span>they reposition up to</span><b id="movev"></b></div>
+      <input type="range" id="amove" min="0" max="6" step="0.5">
+      <div class="row"><span>plus a step at the throw</span><b id="stepv"></b></div>
       <input type="range" id="reach" min="0" max="4" step="0.5">
       <button id="best" class="primary" style="width:100%;margin-top:8px">Find our best shape</button>
+      <button id="react" style="width:100%;margin-top:6px">Let them react</button>
       <div class="row muted" style="margin-top:6px"><span id="bestnote"></span></div>
     </div>
     <div class="card">
@@ -383,6 +386,44 @@ function play() {
 }
 
 // ------------------------------------------------------------ best shape
+// ------------------------------------------------------------ attackers react
+// Each attacker (not the thrower, not the keeper) moves up to R m from where he really stood, to the
+// spot where (EPV there) x (how free he is from our nearest outfield player) is highest.
+const ANG16 = [...Array(16).keys()].map(k => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+function respond(R) {
+  const defs = outfieldDef(), m2 = 2 * MODEL.mark_m ** 2, out = [];
+  for (const a of attackers()) {
+    const h = cur.start.find(q => q.id === a.id);
+    let best = -1, bx = h.x, by = h.y;
+    for (const r of [0, R / 2, R]) for (const [cx, cy] of (r === 0 ? [[0, 0]] : ANG16)) {
+      const x = Math.max(-52, Math.min(52, h.x + cx * r)), y = Math.max(-33.5, Math.min(33.5, h.y + cy * r));
+      let sp = 1e9; for (const d of defs) sp = Math.min(sp, (x - d.x) ** 2 + (y - d.y) ** 2);
+      const v = gridV(x, y) * (1 - Math.exp(-sp / m2));
+      if (v > best) { best = v; bx = x; by = y; }
+    }
+    out.push([a, bx, by]);
+  }
+  return out;
+}
+function afterReaction(R) {
+  const r = respond(R), old = r.map(([a]) => [a.x, a.y]);
+  r.forEach(([a, x, y]) => { a.x = x; a.y = y; });
+  const v = ballBack();
+  r.forEach(([a], i) => { a.x = old[i][0]; a.y = old[i][1]; });
+  return v;
+}
+function animateReaction(done) {
+  const r = respond(+$("amove").value), from = r.map(([a]) => [a.x, a.y]), t0 = performance.now();
+  anim = {ball: {x: cur.ball_x, y: 34.6}};
+  const step = now => {
+    const f = Math.min((now - t0) / 900, 1), e = f * f * (3 - 2 * f);
+    r.forEach(([a, x, y], i) => { a.x = from[i][0] + (x - from[i][0]) * e; a.y = from[i][1] + (y - from[i][1]) * e; });
+    render();
+    if (f < 1) requestAnimationFrame(step); else { anim = null; render(); if (done) done(); }
+  };
+  requestAnimationFrame(step);
+}
+
 // Simulated annealing over our outfield players. Each may move at most `maxmove` m from where
 // he really stood, must stay on the pitch and 2 m from the throw (Law 15). Objective: ball-back chance.
 function bestShape() {
@@ -404,27 +445,31 @@ function bestShape() {
     if (db < 2) { x = bx + (x - bx) / Math.max(db, .01) * 2; y = by - Math.abs(y - by) / Math.max(db, .01) * 2; }
     p.x = x; p.y = y;
   };
+  const R = +$("amove").value;
+  pos.forEach(p => { if (!p.def) { const h = cur.start.find(q => q.id === p.id); p.x = h.x; p.y = h.y; } });
   movers.forEach((p, i) => { p.x = home[i].x; p.y = home[i].y; p.vx = 0; p.vy = 0; });
-  const was = ballBack();
+  const score = () => afterReaction(R);   // we plan against their reaction
+  const was = score();
   let best = was, bestPos = movers.map(p => [p.x, p.y]);
   for (let r = 0; r < 3; r++) {
     movers.forEach((p, i) => { p.x = home[i].x; p.y = home[i].y; });
-    let cur_ = ballBack(), T = .03;
+    let cur_ = score(), T = .03;
     for (let it = 0; it < 2500; it++) {
       const i = Math.floor(rnd() * movers.length), p = movers[i], ox = p.x, oy = p.y;
       const s = 1 + 5 * (1 - it / 2500);
       if (lim[i] === 0) continue;
       place(p, home[i], p.x + gauss() * s, p.y + gauss() * s, lim[i]);
       if (pos.some(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 1.2)) { p.x = ox; p.y = oy; continue; }
-      const v = ballBack();
+      const v = score();
       if (v >= cur_ || rnd() < Math.exp((v - cur_) / T)) { cur_ = v; if (v > best) { best = v; bestPos = movers.map(q => [q.x, q.y]); } }
       else { p.x = ox; p.y = oy; }
       T *= .998;
     }
   }
   movers.forEach((p, i) => { p.x = bestPos[i][0]; p.y = bestPos[i][1]; });
-  $("bestnote").textContent = `${was.toFixed(2)} as they stood → ${best.toFixed(2)}`;
+  $("bestnote").textContent = `after they react: ${was.toFixed(2)} as we stood → ${best.toFixed(2)} best shape`;
   render();
+  if (R > 0) animateReaction();
 }
 
 // ------------------------------------------------------------ pickers
@@ -450,9 +495,11 @@ $("throw").onchange = () => load(+$("throw").value);
 $("reset").onclick = () => { pos = cur.start.map(p => ({...p})); anim = null; $("space").textContent = "-"; render(); };
 $("play").onclick = play;
 $("best").onclick = bestShape;
+$("react").onclick = () => { if (!anim) animateReaction(); };
+$("amove").value = MODEL.attacker_move.p75;
 $("reach").value = MODEL.reach_m;
-const sliders = () => { $("maxv").textContent = $("maxmove").value + " m"; $("holdv").textContent = $("hold").value + " m"; $("npv").textContent = $("npress").value; $("stepv").textContent = (+$("reach").value).toFixed(1) + " m"; };
-$("maxmove").oninput = sliders; $("hold").oninput = sliders; $("npress").oninput = sliders; $("reach").oninput = () => { sliders(); render(); }; sliders();
+const sliders = () => { $("maxv").textContent = $("maxmove").value + " m"; $("holdv").textContent = $("hold").value + " m"; $("npv").textContent = $("npress").value; $("stepv").textContent = (+$("reach").value).toFixed(1) + " m"; $("movev").textContent = (+$("amove").value).toFixed(1) + " m"; };
+$("maxmove").oninput = sliders; $("amove").oninput = sliders; $("hold").oninput = sliders; $("npress").oninput = sliders; $("reach").oninput = () => { sliders(); render(); }; sliders();
 $("playreal").onclick = playReal;
 $("playboth").onclick = () => { playReal(); play(); };
 $("lines").onchange = () => { render(); renderReal(0); };

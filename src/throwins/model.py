@@ -182,6 +182,13 @@ def fit_flight(p: pd.DataFrame, opts: pd.DataFrame) -> dict:
             "n": int(len(m))}
 
 
+def attacker_move(p: pd.DataFrame) -> dict:
+    """How far attackers (not the thrower or keeper) move in the 2 s before release."""
+    a = p[~p.defending & (p.role != "GK") & (p.player_id != p.thrower)].dropna(subset=["x_before"])
+    d = np.hypot(a.x - a.x_before, a.y - a.y_before)
+    return {"median": round(float(d.median()), 2), "p75": round(float(d.quantile(.75)), 1), "p90": round(float(d.quantile(.9)), 2)}
+
+
 # ---------------------------------------------------------------- checks
 def _folds(ids, k, seed):
     rng = np.random.default_rng(seed)
@@ -244,6 +251,7 @@ def fit_all(throws: pd.DataFrame, positions: pd.DataFrame, grid: np.ndarray, out
         # the board never scores a shape beyond what real throws reached (5th-95th percentile)
         "range": {"pressure_max": round(float(t.pressure.quantile(.95)), 3),
                   "open_threat_min": round(float(t.open_threat.quantile(.05)), 3)},
+        "attacker_move": attacker_move(p),
         "throws": int(len(t)),
         "league_ball_back": round(float(t.lost.mean()), 3),
     }

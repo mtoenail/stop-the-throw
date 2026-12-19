@@ -88,9 +88,15 @@ Every extra metre of space multiplies his chance by e^0.262 ≈ 1.3. On unseen m
 
 These were fitted on 287 real flights. The marker's predicted spot at first touch is off by 2.2 m on average, against 3.4 m if he stood still.
 
-## 7. "Find our best shape" (the optimiser)
+## 7. "Find our best shape" (the optimiser), planned against the attackers' reaction
 
-**Objective:** maximise $P(\text{ball back})$ from section 4.
+**The attackers' reaction.** Once our shape is set, every attacker $j$ (outfield, not the thrower) may reposition up to $R$ m from where he really stood. He moves to the spot $c$ on 3 rings (0, R/2, R) × 16 directions that maximises his own open value:
+
+$$c_j^* = \arg\max_{\lVert c - x_j \rVert \le R} \; \text{EPV}(c)\left(1 - e^{-s_c^2/18}\right)$$
+
+$R$ defaults to **3 m**, the 75th percentile of how far real attackers move in the 2 s before release (median 2.0 m, 90th percentile 4.6 m).
+
+**Objective:** maximise $P(\text{ball back})$ from section 4, evaluated **after** the attackers react (max over our shape of the score at their best response).
 
 **Moves (simulated annealing):**
 - 3 restarts of 2,500 steps.
@@ -104,13 +110,14 @@ These were fitted on 287 real flights. The marker's predicted spot at first touc
 
 **Honesty caps:**
 - Pressure is capped at 3.74 and open threat floored at 0.556. These are the 95th and 5th percentiles of real throws, so the board never claims a shape better than the best 5% of throws we have seen. Without the caps the optimiser reported 0.93.
-- With default settings it averages 0.35 as the players stood and 0.72 at the best shape.
+- On 51 test throws (every 7th), averages after the attackers react: 0.18 for our real shape. A shape planned with attackers standing still claims 0.74 but falls to **0.33** once they react. The reaction-aware shape holds **0.48**, better than the naive shape in 51 of 51.
+- **This reaction is a worst case, not a forecast.** We checked it against real movement: in the 2 s before release, real attackers' direction is no closer to $c_j^*$ than chance (mean cosine −0.07, 0.22 within 45° v 0.25 for random). Read the reaction-aware score as a floor.
 
 **What the board shows:**
 
 | Metric | Meaning |
 |---|---|
-| Ball back within 7 s | Section 4, for the shape on the pitch; "as it was" is the real shape |
+| Ball back within 7 s | Section 4, for the players as they stand on the pitch now (press "Let them react" to move the attackers); "as it was" is the real shape |
 | Us within 15 m | Committed count |
 | Their threat left open | Section 3 |
 | Back line to midfield, midfield to attack | Gap in metres between the average x of our players in each line, grouped by the role played that match. It is shown as it was and after your changes, and is not part of the objective. |
