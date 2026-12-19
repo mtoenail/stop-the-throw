@@ -2,7 +2,7 @@
 
 **Jeff Reuben and Brian Lawrence.** PySport x SkillCorner Analytics Cup 2.0, football. Video: https://youtu.be/drCXjaCVwYg
 
-How many players should we send at a throw-in? Stone, Smith and Barry (2021) found backward throws are kept far more often than forward ones, and suggested pressing high. Event data cannot test that; tracking can.
+How many players should we send at a throw-in and who should they mark? Stone, Smith and Barry (2021) found backward throws are kept far more often than forward ones, and suggested pressing high. Event data cannot test that; tracking can.
 
 ## Method
 
