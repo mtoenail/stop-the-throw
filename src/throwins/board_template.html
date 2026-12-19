@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Throw-in board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { --bg:#0f1512; --panel:#18211c; --ink:#eef2ef; --muted:#9fb0a6; --line:rgba(255,255,255,.55);
           --att:#3b82f6; --def:#f97316; --grass:#1e3a2b; --grass2:#21402f; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; }
   header { display:flex; gap:12px; align-items:center; padding:12px 18px; border-bottom:1px solid #26332b; flex-wrap:wrap; }
   header h1 { font-size:17px; margin:0 12px 0 0; font-weight:650; }
   select, button { background:var(--panel); color:var(--ink); border:1px solid #33443a; border-radius:6px; padding:6px 10px; font:inherit; }
@@ -25,6 +27,7 @@
   .k { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
   .big { font-size:44px; font-weight:700; line-height:1.05; font-variant-numeric:tabular-nums; }
   .row { display:flex; justify-content:space-between; gap:8px; font-variant-numeric:tabular-nums; }
+  .row b { white-space:nowrap; }
   .bar { position:relative; height:12px; background:#26332b; border-radius:6px; margin:10px 0 4px; }
   .bar .fill { position:absolute; left:0; top:0; bottom:0; background:var(--def); border-radius:6px; }
   .bar .tick { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--ink); }
@@ -43,71 +46,71 @@
 <body>
 <header>
   <h1>Throw-in board</h1>
-  <label class="muted">We are <select id="team"></select></label>
+  <label class="muted">Defending team <select id="team"></select></label>
   <select id="throw" style="max-width:420px"></select>
   <button id="reset">Reset</button>
-  <button id="playreal">Play what happened</button>
-  <button id="play">Play our version</button>
+  <button id="playreal">Play actual throw</button>
+  <button id="play">Play simulated throw</button>
   <button id="playboth" class="primary">Play both</button>
-  <label class="muted"><input type="checkbox" id="lines" checked> team lines</label>
+  <label class="muted"><input type="checkbox" id="lines" checked> Show team lines</label>
 </header>
 <main>
   <div id="pitchwrap">
     <div id="pitches">
-      <div><div class="k ptitle">What happened <span id="realnote" class="muted"></span></div><svg id="pitchReal" viewBox="-2 -2 109 76"></svg></div>
-      <div><div class="k ptitle">Our version: drag us <span id="simnote" class="muted"></span></div><svg id="pitch" viewBox="-2 -2 109 76"></svg></div>
+      <div><div class="k ptitle">Actual throw <span id="realnote" class="muted"></span></div><svg id="pitchReal" viewBox="-2 -2 109 76"></svg></div>
+      <div><div class="k ptitle">Simulated throw (drag defenders) <span id="simnote" class="muted"></span></div><svg id="pitch" viewBox="-2 -2 109 76"></svg></div>
     </div>
     <div class="legend">
-      <span><i style="background:var(--def)"></i>us (drag)</span>
-      <span><i style="background:var(--att)"></i>them</span>
-      <span><i style="background:#fff;border:2px solid var(--att)"></i>thrower</span>
-      <span><i style="background:transparent;border:1px solid var(--line)"></i>15 m</span>
-      <span><i style="background:transparent;border:2px solid #facc15"></i>open threat</span>
-      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2" stroke-dasharray="2 3"/></svg> moved from where he stood</span>
-      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2"/></svg> team lines (back, midfield, attack)</span>
+      <span><i style="background:var(--def)"></i>Defending team (draggable)</span>
+      <span><i style="background:var(--att)"></i>Attacking team</span>
+      <span><i style="background:#fff;border:2px solid var(--att)"></i>Thrower</span>
+      <span><i style="background:transparent;border:1px solid var(--line)"></i>15 m radius</span>
+      <span><i style="background:transparent;border:2px solid #facc15"></i>Unmarked threat</span>
+      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2" stroke-dasharray="2 3"/></svg> Movement from actual position</span>
+      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2"/></svg> Team lines (defence, midfield, attack)</span>
     </div>
   </div>
   <aside>
     <div class="card">
-      <div class="k">Ball back within 7 s</div>
+      <div class="k">Probability of regaining possession within 7 s</div>
       <div class="big" id="pb">-</div>
-      <div class="bar"><div class="fill" id="pbfill"></div><div class="tick" id="pbwas" title="as it was"></div><div class="tick league" id="pbleague" title="league"></div></div>
-      <div class="row muted"><span>as it was <b id="was"></b></span><span>league <b id="league"></b></span></div>
-      <div class="row" style="margin-top:8px"><span>Us within 15 m</span><b id="n15"></b></div>
-      <div class="row"><span>Their threat left open</span><b id="open"></b></div>
-      <div class="row"><span>Shape stretch (avg edge)</span><b id="stretchm"></b></div>
-      <div class="row"><span>Our back line to midfield</span><b id="gap1"></b></div>
-      <div class="row"><span>Our midfield to attack</span><b id="gap2"></b></div>
-      <div class="row"><span>What happened</span><b id="outcome"></b></div>
+      <div class="bar"><div class="fill" id="pbfill"></div><div class="tick" id="pbwas" title="Actual positions"></div><div class="tick league" id="pbleague" title="League average"></div></div>
+      <div class="row muted"><span>Actual positions <b id="was"></b></span><span>League average <b id="league"></b></span></div>
+      <div class="row" style="margin-top:8px"><span>No. of defending players within 15 m</span><b id="n15"></b></div>
+      <div class="row"><span>Unmarked attacking threat (EPV share)</span><b id="open"></b></div>
+      <div class="row"><span>Mean change in team-line spacing</span><b id="stretchm"></b></div>
+      <div class="row"><span>Defensive line to midfield line</span><b id="gap1"></b></div>
+      <div class="row"><span>Midfield line to forward line</span><b id="gap2"></b></div>
+      <div class="row"><span>Actual outcome</span><b id="outcome"></b></div>
     </div>
     <div class="card">
-      <div class="k">Best shape</div>
-      <div class="row" style="margin-top:6px"><span>players going to the ball</span><b id="npv"></b></div>
+      <div class="k">Best-shape optimiser</div>
+      <div class="row" style="margin-top:6px"><span>No. of defenders sent to the ball</span><b id="npv"></b></div>
       <input type="range" id="npress" min="0" max="6" step="1" value="3">
-      <div class="row"><span>they may move up to</span><b id="maxv"></b></div>
+      <div class="row"><span>Max. movement, players sent to ball</span><b id="maxv"></b></div>
       <input type="range" id="maxmove" min="2" max="25" step="1" value="12">
-      <div class="row"><span>everyone else holds shape within</span><b id="holdv"></b></div>
+      <div class="row"><span>Max. movement, other defenders</span><b id="holdv"></b></div>
       <input type="range" id="hold" min="0" max="10" step="1" value="4">
-      <div class="row"><span>our lines may stretch up to</span><b id="stretchv"></b></div>
+      <div class="row"><span>Max. change in team-line spacing</span><b id="stretchv"></b></div>
       <input type="range" id="stretch" min="1" max="10" step="1" value="4">
-      <div class="row"><span>they reposition up to</span><b id="movev"></b></div>
+      <div class="row"><span>Max. attacker repositioning</span><b id="movev"></b></div>
       <input type="range" id="amove" min="0" max="6" step="0.5">
-      <div class="row"><span>plus a step at the throw</span><b id="stepv"></b></div>
+      <div class="row"><span>Attacker step at release</span><b id="stepv"></b></div>
       <input type="range" id="reach" min="0" max="4" step="0.5">
-      <button id="best" class="primary" style="width:100%;margin-top:8px">Find our best shape</button>
-      <button id="react" style="width:100%;margin-top:6px">Let them react</button>
+      <button id="best" class="primary" style="width:100%;margin-top:8px">Find best shape</button>
+      <button id="react" style="width:100%;margin-top:6px">Simulate attacker reaction</button>
       <div class="row muted" style="margin-top:6px"><span id="bestnote"></span></div>
     </div>
     <div class="card">
-      <div class="k">Who they throw to</div>
+      <div class="k">Predicted throw target (probability)</div>
       <div id="opts"></div>
     </div>
     <div class="card">
-      <div class="k">Our reaction when the ball is thrown</div>
-      <div class="row" style="margin-top:6px"><span>delay</span><b id="lagv"></b></div>
+      <div class="k">Defender reaction after release</div>
+      <div class="row" style="margin-top:6px"><span>Reaction delay</span><b id="lagv"></b></div>
       <input type="range" id="lag" min="0" max="1" step="0.1">
-      <div class="row muted"><span>run speed</span><b id="spd"></b></div>
-      <div class="row" style="margin-top:8px"><span>Space at first touch</span><b id="space">-</b></div>
+      <div class="row muted"><span>Defender running speed</span><b id="spd"></b></div>
+      <div class="row" style="margin-top:8px"><span>Receiver to nearest defender at first touch</span><b id="space">-</b></div>
     </div>
     <div class="card muted" style="font-size:12px" id="about"></div>
   </aside>
@@ -145,7 +148,7 @@ function drawPitch(target) {
     el_("rect", {x: x1, y: 34 - 9.16, width: 5.5, height: 18.32, ...L});
     el_("rect", {x: s ? 105 : -1.5, y: 34 - 3.66, width: 1.5, height: 7.32, ...L});
   }
-  el_("text", {x: 103, y: 72.5, "text-anchor": "end", fill: "var(--muted)", "font-size": 2.6}).textContent = "they attack \u2192";
+  el_("text", {x: 103, y: 72.5, "text-anchor": "end", fill: "var(--muted)", "font-size": 2.6}).textContent = "Attacking direction \u2192";
 }
 
 // ------------------------------------------------------------ model
@@ -267,7 +270,7 @@ function panel(opts) {
   $("stretchm").textContent = stretch().toFixed(1) + " m";
   $("gap1").textContent = fm(g1[0], g0[0]); $("gap2").textContent = fm(g1[1], g0[1]);
   $("n15").textContent = outfieldDef().filter(d => Math.hypot(d.x - cur.ball_x, d.y - 34) < 15).length;
-  $("outcome").textContent = cur.lost ? (cur.intercepted ? "we cut it out" : `won back after ${cur.seconds_to_loss.toFixed(1)} s`) : "they kept it";
+  $("outcome").textContent = cur.lost ? (cur.intercepted ? "Intercepted" : `Regained after ${cur.seconds_to_loss.toFixed(1)} s`) : "Kept by attack";
   $("opts").innerHTML = opts.slice(0, 5).map(o =>
     `<div class="opt"><span>${o.a.name} <span class="muted">${o.a.role}</span></span>` +
     `<div class="b" style="width:${Math.max(2, o.p * 70)}px"></div><b>${o.p.toFixed(2)}</b></div>`).join("");
@@ -321,7 +324,7 @@ function renderReal(f) {
   let ball = [cur.ball_x, 34.6];
   if (rec) { const [rx, ry] = rec.xt == null ? [rec.x, rec.y] : [rec.xt, rec.yt]; ball = [cur.ball_x + (rx - cur.ball_x) * f, 34 + (ry - 34) * f]; }
   el("circle", {cx: SX(ball[0]), cy: SY(ball[1]), r: .7, fill: "#fff", stroke: "#000", "stroke-width": .2}, layerR);
-  $("realnote").textContent = rec ? `· ${cur.intercepted ? "cut out by" : "to"} ${rec.name}` : "";
+  $("realnote").textContent = rec ? `· ${cur.intercepted ? "intercepted by" : "received by"} ${rec.name}` : "";
 }
 function playReal() {
   if (realAnim) return;
@@ -354,7 +357,7 @@ function play() {
   if (anim) return;
   const F = MODEL.flight, lag = +$("lag").value, speed = F.marker_speed_mps;
   const top = choice()[0], rec = top.a, [marker, d0] = nearestDef(rec);
-  $("simnote").textContent = `· likeliest: ${rec.name} (${top.p.toFixed(2)})`;
+  $("simnote").textContent = `· predicted target: ${rec.name} (${top.p.toFixed(2)})`;
   const away = {x: (rec.x - marker.x) / Math.max(d0, .1), y: (rec.y - marker.y) / Math.max(d0, .1)};
   const start = pos.map(p => ({...p})), T = cur.flight, t0 = performance.now();
   const at = (p, s, t) => {
@@ -509,7 +512,7 @@ function bestShape() {
     }
   }
   movers.forEach((p, i) => { p.x = bestPos[i][0]; p.y = bestPos[i][1]; });
-  $("bestnote").textContent = `after they react: ${was.toFixed(2)} as we stood → ${best.toFixed(2)} best shape`;
+  $("bestnote").textContent = `After attacker reaction: actual shape ${was.toFixed(2)} → best shape ${best.toFixed(2)}`;
   render();
   if (R > 0) animateReaction();
 }
@@ -527,11 +530,11 @@ function fillThrows() {
   const team = $("team").value;
   const items = DATA.map((d, i) => [d, i]).filter(([d]) => !team || d.defending === team);
   $("throw").innerHTML = items.map(([d, i]) =>
-    `<option value="${i}">${team ? "" : d.defending + " v "}${d.attacking} \u00b7 ${d.when} \u00b7 ${d.zone_label} \u00b7 ${d.lost ? "won back" : "they kept it"}</option>`).join("");
+    `<option value="${i}">${team ? "" : d.defending + " v "}${d.attacking} \u00b7 ${d.when} \u00b7 ${d.zone_label} \u00b7 ${d.lost ? "regained" : "kept by attack"}</option>`).join("");
   load(+$("throw").value);
 }
 const teams = [...new Set(DATA.map(d => d.defending))].sort();
-$("team").innerHTML = `<option value="">any team</option>` + teams.map(t => `<option>${t}</option>`).join("");
+$("team").innerHTML = `<option value="">All teams</option>` + teams.map(t => `<option>${t}</option>`).join("");
 $("team").onchange = fillThrows;
 $("throw").onchange = () => load(+$("throw").value);
 $("reset").onclick = () => { pos = cur.start.map(p => ({...p})); anim = null; $("space").textContent = "-"; render(); };
@@ -550,7 +553,7 @@ const lagText = () => $("lagv").textContent = (+$("lag").value).toFixed(1) + " s
 $("lag").oninput = lagText; lagText();
 $("spd").textContent = MODEL.flight.marker_speed_mps.toFixed(2) + " m/s";
 const ch = MODEL.checks;
-$("about").innerHTML = `${MODEL.throws} throw-ins, 20 A-League matches. Scores never go past the best 5% of real throws. Ball-back chance from where the throw is, how long it took, how close our outfield players are to the ball, and how much of their threat (SkillCorner EPV where each attacker stands, after a ${MODEL.reach_m} m step) we leave open (held-out AUC ${ch.auc_zone_delay_pressure_open} v ${ch.auc_zone_delay} without our players). Throw choice: held-out top pick right ${ch.choice_top1_with_space} of the time (${ch.choice_mean_options} options). Reaction delay and run speed are the ones we measured for the defender nearest the receiver.`;
+$("about").innerHTML = `<b>Data:</b> ${MODEL.throws} throw-ins, 20 A-League matches. <b>Regain probability:</b> logistic model of pitch location, delay before the throw, defender proximity to the ball and unmarked attacking threat (SkillCorner EPV at each attacker's position, after a ${MODEL.reach_m} m step); held-out AUC ${ch.auc_zone_delay_pressure_open} (${ch.auc_zone_delay} without defender variables). Values are capped at the best 5% of real throws. <b>Throw target:</b> conditional logit, held-out top-1 accuracy ${ch.choice_top1_with_space} (mean ${ch.choice_mean_options} options). <b>Defender reaction:</b> delay and running speed measured for the defender nearest the receiver. <b>Actual outcome:</b> from SkillCorner events: intercepted = defending team makes the first touch; regained = defending team has the next possession within 7 s of the first touch; otherwise kept by attack.`;
 drawPitch(svg); drawPitch(svgR); fillThrows();
 </script>
 </body>

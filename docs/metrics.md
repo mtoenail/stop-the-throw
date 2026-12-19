@@ -88,7 +88,7 @@ Every extra metre of space multiplies his chance by e^0.262 ≈ 1.3. On unseen m
 
 These were fitted on 287 real flights. The marker's predicted spot at first touch is off by 2.2 m on average, against 3.4 m if he stood still.
 
-## 7. "Find our best shape" (the optimiser), planned against the attackers' reaction
+## 7. "Find best shape" (the optimiser), planned against the attackers' reaction
 
 **The attackers' reaction.** Once our shape is set, every attacker $j$ (outfield, not the thrower) may reposition up to $R$ m from where he really stood. He moves to the spot $c$ on 3 rings (0, R/2, R) × 16 directions that maximises his own open value:
 
@@ -107,7 +107,7 @@ $R$ defaults to **3 m**, the 75th percentile of how far real attackers move in t
 - The *N* players nearest the ball (slider, default 3) may move up to *M* m from where they really stood (default 12 m).
 - Everyone else holds shape within *H* m (default 4 m). The goalkeeper does not move.
 - Everyone stays 2 m from the throw (Law 15) and 1.2 m from any other player, on the pitch.
-- **Structure (graph).** Our players are nodes. Within each line (back, midfield, attack, by the role played that match), neighbours across the pitch are linked by edges. For everyone except the players going to the ball: nobody swaps places within his line; each edge may stretch or shrink by at most *E* m (slider "our lines may stretch up to", default 4 m); and the average depth of the lines keeps its order (the back line never ends up ahead of midfield). A move that breaks any of these is rejected.
+- **Structure (graph).** Our players are nodes. Within each line (back, midfield, attack, by the role played that match), neighbours across the pitch are linked by edges. For everyone except the players going to the ball: nobody swaps places within his line; each edge may stretch or shrink by at most *E* m (slider "Max. change in team-line spacing", default 4 m); and the average depth of the lines keeps its order (the back line never ends up ahead of midfield). A move that breaks any of these is rejected.
 
 **Honesty caps:**
 - Pressure is capped at 3.74 and open threat floored at 0.556. These are the 95th and 5th percentiles of real throws, so the board never claims a shape better than the best 5% of throws we have seen. Without the caps the optimiser reported 0.93.
@@ -118,13 +118,14 @@ $R$ defaults to **3 m**, the 75th percentile of how far real attackers move in t
 
 | Metric | Meaning |
 |---|---|
-| Ball back within 7 s | Section 4, for the players as they stand on the pitch now (press "Let them react" to move the attackers); "as it was" is the real shape |
-| Us within 15 m | Committed count |
-| Their threat left open | Section 3 |
-| Shape stretch (avg edge) | Mean change in edge length over all our lines (players going to the ball included) v where we really stood |
-| Back line to midfield, midfield to attack | Gap in metres between the average x of our players in each line, grouped by the role played that match. It is shown as it was and after your changes, and is not part of the objective. |
-| Who they throw to | Section 5 |
-| Space at first touch | Receiver to our nearest player when the simulated ball arrives |
+| Probability of regaining possession within 7 s | Section 4, for the players as they stand on the pitch now (press "Simulate attacker reaction" to move the attackers); "Actual positions" is the real shape |
+| No. of defending players within 15 m | Committed count |
+| Unmarked attacking threat (EPV share) | Open threat, section 3 |
+| Mean change in team-line spacing | Mean change in edge length over all our lines (players going to the ball included) v where we really stood |
+| Defensive line to midfield line, midfield line to forward line | Gap in metres between the average x of our players in each line, grouped by the role played that match. It is shown as it was and after your changes, and is not part of the objective. |
+| Predicted throw target (probability) | Section 5 |
+| Receiver to nearest defender at first touch | Distance when the simulated ball arrives |
+| Actual outcome | From SkillCorner events: **Intercepted** = the defending team makes the first touch; **Regained after x s** = the defending team has the next player possession within 7 s of the first touch; **Kept by attack** = neither. Same as ball back, section 2. |
 
 ## 8. What we tested and left out
 
