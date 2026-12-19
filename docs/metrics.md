@@ -10,7 +10,9 @@ All numbers come from 351 clean throw-ins in the 20 SkillCorner A-League 2024/25
 | Release frame | The last tracking frame between the ball going out and the first touch where (a) the ball is within 2 m of the touchline and (b) the player nearest the ball, within 2 m, is from the throwing team. Throws with no such frame are dropped. |
 | Frame of reference | Every throw is turned so the throwing team attacks towards +x and the throw is on the y = +34 touchline. Pitch is 105 × 68 m, centre (0, 0). |
 | Clean throw | At least half the players are detected by the camera at release, and the first touch is 0.2–4 s after release. 351 of 712 throws. |
-| Zone | x of the throw from the thrower's side: own box (< −35), own third (−35 to −17.5), own half, their half, their third, their box (> 35). |
+| Location | Pitch location of the throw from the thrower's side, as in Stone et al. (2021, Figure 1, adapted there from Siegle & Lames and McKinley): **defensive 18-yard** (level with his own box, x < −36), **rest of defensive half** (−36 to 0), **rest of attacking half** (0 to 36), **attacking 18-yard** (x > 36). The board shows them from the defending side ("our attacking 18-yard" = the thrower's defensive 18-yard). |
+| Direction | Angle of the throw (release to first touch) to the touchline, measured from the direction of play: **forwards** 0–60°, **lateral** 60–120°, **backwards** 120–180°. Angle = arccos(forward metres / length). |
+| Length | Release to first touch: **short** under 10 yards (9.1 m), **medium** 10–20 yards (9.1–18.3 m), **long** 20+ yards. |
 | Delay | Seconds from the ball going out to release. |
 
 ## 2. Ball back (the outcome)
@@ -35,38 +37,36 @@ Here $d_i$ is the distance in metres from player $i$ to the throw spot. A player
 
 $$\text{open threat} = \frac{\sum_j \max_c \left[\text{EPV}(c)\left(1 - e^{-s_c^2/18}\right)\right]}{\sum_j \text{EPV}(x_j)}$$
 
-The result runs from 0 (everyone marked) to about 1 (everyone free). In real throws the middle half runs from 0.65 to 0.78. A 1 m step predicted best on unseen matches. With 0 m the held-out AUC was 0.700, with 1 m 0.707, with 2 m 0.697 and with 3 m 0.679.
+The result runs from 0 (everyone marked) to about 1 (everyone free). In real throws the middle half runs from 0.65 to 0.78. A 1 m step predicted best on unseen matches. With 0 m the held-out AUC was 0.700, with 1 m 0.707, with 2 m 0.697 and with 3 m 0.679. (This check, and the tests in section 8, were run with an earlier six-band split of the pitch; the location change moved the main AUC by under 0.005.)
 
 ## 4. The ball-back model
 
 A logistic regression with errors clustered by match:
 
-$$P(\text{ball back}) = \frac{1}{1 + e^{-u}}, \qquad u = \beta_0 + \beta_{\text{zone}} + \beta_d \ln(1 + \text{delay}) + \beta_p\,\text{pressure} + \beta_o\,\text{open threat}$$
+$$P(\text{ball back}) = \frac{1}{1 + e^{-u}}, \qquad u = \beta_0 + \beta_{\text{location}} + \beta_d \ln(1 + \text{delay}) + \beta_p\,\text{pressure} + \beta_o\,\text{open threat}$$
 
 | Term | Coefficient | p |
 |---|---|---|
-| constant (own box) | 4.172 | 0.007 |
-| own third | −1.546 | 0.04 |
-| own half | −2.157 | 0.003 |
-| their half | −2.280 | 0.002 |
-| their third | −2.344 | 0.002 |
-| their box | −2.210 | 0.002 |
-| ln(1 + delay) | 0.041 | 0.84 |
-| pressure | **0.708** | < 0.001 |
-| open threat | **−6.349** | < 0.001 |
+| constant (defensive 18-yard) | 4.036 | 0.010 |
+| rest of defensive half | −1.774 | 0.02 |
+| rest of attacking half | −2.236 | 0.003 |
+| attacking 18-yard | −2.137 | 0.005 |
+| ln(1 + delay) | 0.063 | 0.77 |
+| pressure | **0.689** | < 0.001 |
+| open threat | **−6.287** | < 0.001 |
 
-**How to read it.** One more player close to the ball (+1 pressure) multiplies the odds of winning it back by e^0.708 ≈ 2.0. Cutting open threat by 0.1 multiplies them by e^0.635 ≈ 1.9.
+**How to read it.** One more player close to the ball (+1 pressure) multiplies the odds of winning it back by e^0.689 ≈ 2.0. Cutting open threat by 0.1 multiplies them by e^0.629 ≈ 1.9.
 
 **Checked on matches the model has not seen** (5 folds by match, 10 shuffles):
 
 | Model | AUC |
 |---|---|
-| zone + delay | 0.606 |
-| + committed | 0.652 |
-| + pressure | 0.655 |
-| + pressure + open threat | **0.705** |
+| location + delay | 0.612 |
+| + committed | 0.650 |
+| + pressure | 0.654 |
+| + pressure + open threat | **0.702** |
 
-Match bootstrap, 90% interval: the full model beats zone + delay by 0.05 to 0.13, and open threat adds 0.02 to 0.08 over pressure alone. Won-back throws had less open threat in 18 of 20 matches.
+Match bootstrap, 90% interval: the full model beats location + delay by 0.04 to 0.12, and open threat adds 0.02 to 0.08 over pressure alone. Won-back throws had less open threat in 18 of 20 matches.
 
 ## 5. Who they throw to
 
@@ -111,7 +111,7 @@ $R$ defaults to **3 m**, the 75th percentile of how far real attackers move in t
 
 **Honesty caps:**
 - Pressure is capped at 3.74 and open threat floored at 0.556. These are the 95th and 5th percentiles of real throws, so the board never claims a shape better than the best 5% of throws we have seen. Without the caps the optimiser reported 0.93.
-- On 51 test throws (every 7th), averages after the attackers react: 0.18 for our real shape. A shape planned with attackers standing still claims 0.74 but falls to **0.34** once they react. The reaction-aware shape holds **0.47**, better than the naive shape in 51 of 51.
+- On 51 test throws (every 7th), averages after the attackers react: 0.19 for our real shape. A shape planned with attackers standing still claims 0.74 but falls to **0.35** once they react. The reaction-aware shape holds **0.48**, better than the naive shape in 51 of 51.
 - **This reaction is a worst case, not a forecast.** We checked it against real movement: in the 2 s before release, real attackers' direction is no closer to $c_j^*$ than chance (mean cosine −0.07, 0.22 within 45° v 0.25 for random). Read the reaction-aware score as a floor.
 
 **What the board shows:**

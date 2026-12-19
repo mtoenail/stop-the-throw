@@ -19,8 +19,8 @@ from .model import fit_all, frames, throw_table
 from .stats import load
 
 # the zone as the DEFENDING coach would say it (zones are stored from the thrower's side)
-ZONE_FOR_DEFENDERS = dict(zip(ZONE_NAMES, ["near their goal", "their third", "their half",
-                                           "our half", "our third", "near our goal"]))
+ZONE_FOR_DEFENDERS = dict(zip(ZONE_NAMES, ["our attacking 18-yard", "rest of our attacking half",
+                                           "rest of our defensive half", "our defensive 18-yard"]))
 
 
 def board_data(throws: pd.DataFrame, positions: pd.DataFrame, grid: np.ndarray) -> list[dict]:

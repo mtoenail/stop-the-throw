@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from .build import FPS
+from .stats import throw_direction, throw_length
 
 WINDOW = 10.0
 
@@ -40,8 +41,9 @@ def progression(throws: pd.DataFrame, matches_dir) -> pd.DataFrame:
             rows.append((np.nan, np.nan, False, 0))
     t[["metres_gained", "epv_peak", "shot_10s", "possessions"]] = pd.DataFrame(rows, index=t.index)
     t["reached_15m"] = t.metres_gained >= 15
-    t["direction"] = np.select([t.length <= 0, t.forward < 0, t.forward < 10],
-                               ["none", "backwards", "forward under 10 m"], "forward 10 m+")
+    ok = t.length > 0
+    t["direction"] = np.where(ok, throw_direction(t.forward, t.length), "none")
+    t["length_band"] = np.where(ok, throw_length(t.length), "none")
     return t
 
 

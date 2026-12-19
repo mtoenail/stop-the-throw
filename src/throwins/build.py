@@ -21,8 +21,16 @@ NEAR = 15.0           # metres: "committed" defenders
 TOUCHLINE_GAP = 2.0   # metres from the touchline that counts as the throw spot
 THROWER_GAP = 2.0     # a player of the throwing team must be this close to the ball at release
 LOOKBACK = 2          # seconds before release kept for movement (positions *_before)
-ZONES = [-60, -35, -17.5, 0, 17.5, 35, 60]
-ZONE_NAMES = ["own box", "own third", "own half", "their half", "their third", "their box"]
+# Pitch locations from the thrower's side, as in Stone et al. (2021), after Siegle & Lames and
+# McKinley: the 18-yard box (16.5 m from the goal line) at each end, and the rest of each half.
+ZONES = [-60, -36, 0, 36, 60]
+ZONE_NAMES = ["defensive 18-yard", "rest of defensive half", "rest of attacking half", "attacking 18-yard"]
+
+# Throw direction by angle to the touchline, measured from the direction of play
+# (0 = straight down the line towards their goal, 180 = straight back), and throw length.
+DIRECTIONS = [(60, "forwards"), (120, "lateral"), (180.1, "backwards")]
+YARD = 0.9144
+LENGTHS = [(10 * YARD, "short"), (20 * YARD, "medium"), (np.inf, "long")]
 
 
 def tracking_file(tracking_dir, match_id) -> Path:

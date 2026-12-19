@@ -3,7 +3,7 @@ import pandas as pd
 
 from throwins.build import _attack_sign, tracking_file
 from throwins.model import fit_choice, predict_choice, pressure, SIGMA
-from throwins.stats import rate, where_ball_went
+from throwins.stats import rate, throw_direction, throw_length, where_ball_went
 
 
 def test_attack_sign_flips_for_away_team_and_second_half():
@@ -25,11 +25,16 @@ def test_rate_counts():
     assert r.loc["a", "throws"] == 2 and r.loc["a", "rate"] == 0.5 and r.loc["b", "rate"] == 1.0
 
 
-def test_where_ball_went_shares_add_up():
-    df = pd.DataFrame({"length": [5, 8, 20, 0], "forward": [-3, 4, 15, 0]})
+def test_where_ball_went_uses_stone_direction_and_length():
+    df = pd.DataFrame({"length": [5, 8, 20, 0], "forward": [-3, 0, 15, 0]})
+    df["direction"] = pd.Categorical(throw_direction(df.forward, df.length.where(df.length > 0)))
+    df["length_band"] = pd.Categorical(throw_length(df.length))
     w = where_ball_went(df)
     assert w["throws"] == 3
-    assert abs(w["backwards"] + w["forward under 10 m"] + w["forward 10 m+"] - 1) <= 0.02
+    # -3 of 5 m = 127 deg (backwards), 0 of 8 m = 90 deg (lateral), 15 of 20 m = 41 deg (forwards)
+    assert w["backwards"] == w["lateral"] == w["forwards"] == 0.33
+    # 5 and 8 m are under 10 yards (short); 20 m is over 20 yards (long)
+    assert (w["short"], w["medium"], w["long"]) == (0.67, 0.0, 0.33)
 
 
 def test_pressure_is_one_for_a_defender_on_the_ball_and_ignores_keeper():

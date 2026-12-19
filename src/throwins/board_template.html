@@ -116,7 +116,7 @@
 <script>
 const MODEL = /*MODEL*/null;
 const DATA = /*DATA*/[];
-const ZONES = ["own box","own third","own half","their half","their third","their box"];
+const ZONES = ["defensive 18-yard","rest of defensive half","rest of attacking half","attacking 18-yard"];
 const NS = "http://www.w3.org/2000/svg";
 const svg = document.getElementById("pitch");
 const svgR = document.getElementById("pitchReal");
@@ -149,7 +149,7 @@ function drawPitch(target) {
 }
 
 // ------------------------------------------------------------ model
-function zoneOf(x) { const b = [-35, -17.5, 0, 17.5, 35]; let i = 0; while (i < b.length && x > b[i]) i++; return ZONES[i]; }
+function zoneOf(x) { const b = [-36, 0, 36]; let i = 0; while (i < b.length && x > b[i]) i++; return ZONES[i]; }
 function outfieldDef() { return pos.filter(p => p.def && p.role !== "GK"); }
 function ballBack() {
   const c = MODEL.ball_back.coef, s = MODEL.sigma_m;

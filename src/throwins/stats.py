@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .build import ZONE_NAMES
+from .build import DIRECTIONS, LENGTHS, ZONE_NAMES, ZONES
 
 MIN_ON_CAMERA = 0.5           # share of the 22 players detected at release
 FLIGHT = (0.2, 4.0)           # seconds from release to first touch; outside this the events and tracking disagree
@@ -19,11 +19,42 @@ BIN_NAMES = ["0-2", "3-4", "5+"]
 
 
 # ---------------------------------------------------------------- loading
+def throw_angle(forward, length):
+    """Angle to the touchline in degrees: 0 = straight forwards down the line, 180 = straight back."""
+    f, l = np.asarray(forward, float), np.asarray(length, float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.degrees(np.arccos(np.clip(f / l, -1, 1)))
+
+
+def _band(values, bands):
+    v = np.asarray(values, float)
+    out = np.full(v.shape, None, dtype=object)
+    lo = -np.inf
+    for hi, name in bands:
+        out[(v >= lo) & (v < hi)] = name
+        lo = hi
+    return out
+
+
+def throw_direction(forward, length):
+    """forwards (0-60 deg), lateral (60-120) or backwards (120-180), as in Stone et al. (2021)."""
+    return _band(throw_angle(forward, length), DIRECTIONS)
+
+
+def throw_length(length):
+    """short (under 10 yd), medium (10-20 yd) or long (20 yd+), as in Stone et al. (2021)."""
+    return _band(length, LENGTHS)
+
 def load(cache: str | Path, visible_only: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
     cache = Path(cache)
     throws = pd.read_csv(cache / "throws.csv")
     positions = pd.read_csv(cache / "positions.csv")
-    throws["zone"] = pd.Categorical(throws.zone, ZONE_NAMES, ordered=True)
+    throws["zone"] = pd.cut(throws.x, ZONES, labels=ZONE_NAMES)
+    ok = throws.length > 0
+    throws["direction"] = pd.Categorical(np.where(ok, throw_direction(throws.forward, throws.length), None),
+                                         [n for _, n in DIRECTIONS])
+    throws["length_band"] = pd.Categorical(np.where(ok, throw_length(throws.length), None),
+                                           [n for _, n in LENGTHS])
     throws["committed_bin"] = pd.cut(throws.committed, BINS, labels=BIN_NAMES)
     throws["quick"] = throws.delay <= 8
     throws["clip"] = throws.apply(lambda r: f"P{r.period} {int(r.minute)}'", axis=1)
@@ -53,13 +84,14 @@ def zone_by_committed(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def where_ball_went(df: pd.DataFrame) -> dict:
-    """Share of throws that go backwards, short forward, long forward; median length."""
+    """Share of throws by direction (forwards / lateral / backwards) and length (short / medium / long)."""
     d = df[df.length > 0]
-    back = (d.forward < 0).mean()
-    long_fwd = (d.forward >= 10).mean()
-    return {"throws": len(d), "backwards": round(back, 2),
-            "forward under 10 m": round(1 - back - long_fwd, 2),
-            "forward 10 m+": round(long_fwd, 2), "median length m": round(d.length.median(), 1)}
+    out = {"throws": len(d)}
+    for col, bands in (("direction", DIRECTIONS), ("length_band", LENGTHS)):
+        share = d[col].value_counts(normalize=True)
+        out.update({name: round(float(share.get(name, 0)), 2) for _, name in bands})
+    out["median length m"] = round(float(d.length.median()), 1)
+    return out
 
 
 # ---------------------------------------------------------------- model checks
