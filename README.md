@@ -32,9 +32,8 @@ How many players should we send at a throw-in? Stone, Smith and Barry (2021) stu
 
 - **Pick a real throw**, filtered by their team.
 - **Drag our players.** The ball-back chance, our players within 15 m and the thrower's likely targets update live.
-- **Play the throw.** The ball goes to the likeliest receiver. Attackers keep their real runs, and our nearest player closes him down after the delay set on a slider.
+- **Play both, side by side.** Left: the real throw, release to first touch. Right: our version, where the thrower re-picks his likeliest target given our new positions, and our nearest player closes him down after the delay on a slider.
 - **Find our best shape.** Choose how many players go to the ball and how far they may move, and how close everyone else holds their shape. Simulated annealing then moves our players, 2 m from the thrower (Law 15) and 1.2 m from anyone, to maximise ball back. Scores never go past the best 5% of real throws.
-- **See what really happened** at first touch.
 
 Models:
 
