@@ -37,7 +37,7 @@ Here $d_i$ is the distance in metres from player $i$ to the throw spot. A player
 
 $$\text{open threat} = \frac{\sum_j \max_c \left[\text{EPV}(c)\left(1 - e^{-s_c^2/18}\right)\right]}{\sum_j \text{EPV}(x_j)}$$
 
-The result runs from 0 (everyone marked) to about 1 (everyone free). In real throws the middle half runs from 0.65 to 0.78. A 1 m step predicted best on unseen matches. With 0 m the held-out AUC was 0.700, with 1 m 0.707, with 2 m 0.697 and with 3 m 0.679. (This check, and the tests in section 8, were run with an earlier six-band split of the pitch; the location change moved the main AUC by under 0.005.)
+The result runs from 0 (everyone marked) to about 1 (everyone free). In real throws the middle half runs from 0.65 to 0.78. A 1 m step predicted best on unseen matches. With 0 m the held-out AUC was 0.700, with 1 m 0.707, with 2 m 0.697 and with 3 m 0.679. (This check, and the first three tests in section 8, were run with an earlier six-band split of the pitch; the location change moved the main AUC by under 0.005.)
 
 ## 4. The ball-back model
 
@@ -133,3 +133,52 @@ $R$ defaults to **3 m**, the 75th percentile of how far real attackers move in t
 | Weight open men by how likely they are to get the throw, not by EPV | No gain (AUC 0.707 v 0.708) |
 | Value they reach if they keep it, as a cost in the objective | Marking does not change it (held-out R² 0.305 v 0.306) |
 | Attackers stepping 2–3 m | Predicted worse (section 3) |
+| Six pitch bands instead of Stone's four locations | No better on unseen matches (section 9) |
+| Pressing paying more in the thrower's defensive half (pressure × half) | Points that way (5+ committed: 0.84 there v 0.42 in his attacking half) but the interaction is not significant (p = 0.16) and it predicts worse on unseen matches (AUC 0.696 v 0.702) |
+
+## 9. Checks against Stone et al. (2021)
+
+Stone, Smith and Barry analysed 16,154 Premier League throw-ins (2018/19, StatsBomb event data). We use their terms (Table 2, Figure 1) and checked our data and results against theirs.
+
+**Our throw detection matches theirs.** Same definitions as their Table 2 (first contact won = the throwing team touches it first; kept = still theirs 7 s later, among throws where they won first contact):
+
+| | Throws | First contact won: ours | Stone (EPL) | Kept 7 s if first contact won: ours | Stone (EPL) |
+|---|---|---|---|---|---|
+| Forwards | 131 | 0.67 | 0.68 | 0.51 | 0.48 |
+| Lateral | 94 | 0.89 | 0.89 | 0.69 | 0.64 |
+| Backwards | 126 | 0.99 | 1.00 | 0.90 | 0.84 |
+| Short | 151 | 0.92 | 0.97 | 0.63 | 0.63 |
+| Medium | 131 | 0.82 | 0.89 | 0.77 | 0.64 |
+| Long | 69 | 0.72 | 0.70 | 0.88 | 0.71 |
+| All | 351 | 0.85 | 0.83 | 0.72 | 0.66 |
+
+**Four locations v six bands.** Same model (location, log delay, pressure, open threat), 5 folds by match, 20 shuffles:
+
+| Pitch split | Held-out AUC | Held-out log loss | AIC | BIC |
+|---|---|---|---|---|
+| Six bands (old) | 0.704 | 0.6121 | 425.5 | 460.3 |
+| Stone's four locations | 0.702 | 0.6123 | **424.9** | **451.9** |
+| Two halves | 0.687 | 0.6123 | 428.8 | 448.1 |
+| None | 0.684 | 0.6181 | 433.1 | 448.5 |
+
+The six bands and the four locations predict equally well: the AUC gap is 0.002, and the four locations do better in 6 of the 20 shuffles. The four locations use two fewer parameters and have the better AIC and BIC, and they are the published standard. So we use the four locations.
+
+**Two stages, as in Table 2.** We split ball back into (1) cutting out the throw (first contact, 0.15 of throws) and (2) winning it back within 7 s once they have it (0.28 of the rest). Each was fitted as a logit with location and log delay, errors clustered by match.
+
+| | Cut out: coefficient (p) | Won back after their first touch: coefficient (p) |
+|---|---|---|
+| Committed | +0.25 (0.17) | **+0.41 (0.005)** |
+| Open threat | **−5.92 (0.006)** | **−5.68 (< 0.001)** |
+
+Crowding the ball works after the first touch. Marking the dangerous men also stops the throw being completed.
+
+**Their 7 s window.** Stone counts 7 s from the throw; we count from the first touch. With their window, 0.36 of throws are won back (ours: 0.39). The results hold and get slightly stronger: committed +0.39 (p = 0.002), open threat −6.6 (p < 0.001), both in one model with location and log delay.
+
+**Their explanation, tested.** Stone et al. suggested a high press works by taking away the backward and lateral throw. Tracking lets us test it:
+
+- More committed players means fewer backward throws: in a multinomial logit, backwards v forwards gives −0.85 per player (p < 0.001), while lateral v forwards gives −0.13 (p = 0.29).
+- Adding throw direction to the ball-back logit shrinks the head-count effect from +0.36 (p = 0.01) to +0.10 (p = 0.52). Crowding works through the direction it forces.
+- Open threat keeps most of its effect: −6.3 becomes −4.7 (p < 0.001). Marking works beyond the direction of the throw.
+- One difference: Stone suggested forcing the **long** forward throw. In our data crowding forces **short** throws (0.28 of throws with 0–2 committed, 0.64 with 5+). Forward-medium throws are the ones lost most (0.80), then forward-long (0.67), then forward-short (0.53).
+
+*Direction is measured after the throw, so this is how the effect works, not a separate cause.*
