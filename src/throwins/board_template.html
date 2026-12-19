@@ -61,12 +61,10 @@
       <span><i style="background:var(--def)"></i>us (drag)</span>
       <span><i style="background:var(--att)"></i>them</span>
       <span><i style="background:#fff;border:2px solid var(--att)"></i>thrower</span>
-      <span><i style="background:transparent;border:2px dashed var(--line)"></i>15 m</span>
+      <span><i style="background:transparent;border:1px solid var(--line)"></i>15 m</span>
       <span><i style="background:transparent;border:2px solid #facc15"></i>open threat</span>
-      <span><i style="background:transparent;border:2px dashed var(--def)"></i>where we stood</span>
-      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2"/></svg> back line</span>
-      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2" stroke-dasharray="6 4"/></svg> midfield</span>
-      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2" stroke-dasharray="1.5 3"/></svg> attack</span>
+      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2" stroke-dasharray="2 3"/></svg> moved from where he stood</span>
+      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2"/></svg> team lines (back, midfield, attack)</span>
     </div>
   </div>
   <aside>
@@ -213,20 +211,20 @@ function render() {
   if (layer) layer.remove();
   layer = el("g", {});
   const bx = SX(cur.ball_x), by = SY(34);
-  el("circle", {cx: bx, cy: by, r: 15, fill: "none", stroke: "var(--line)", "stroke-width": .25, "stroke-dasharray": "1 1"}, layer);
+  el("circle", {cx: bx, cy: by, r: 15, fill: "none", stroke: "var(--line)", "stroke-width": .15, "stroke-opacity": .6}, layer);
   const opts = choice();
   if (!anim) for (const o of opts.slice(0, 4)) {
     if (o.p < .04) continue;
     el("line", {x1: bx, y1: by, x2: SX(o.a.x), y2: SY(o.a.y), stroke: "var(--att)", "stroke-width": .25 + 1.6 * o.p,
                 "stroke-opacity": .35 + .65 * o.p, "stroke-linecap": "round"}, layer);
   }
-  // where we stood, if moved
+  // where each player stood, if moved (dotted)
   for (const p of pos) {
-    if (!p.def) continue;
     const s0 = cur.start.find(q => q.id === p.id);
     if (Math.hypot(s0.x - p.x, s0.y - p.y) < .5) continue;
-    el("line", {x1: SX(s0.x), y1: SY(s0.y), x2: SX(p.x), y2: SY(p.y), stroke: "var(--def)", "stroke-width": .2, "stroke-dasharray": ".6 .5"}, layer);
-    el("circle", {cx: SX(s0.x), cy: SY(s0.y), r: 1.05, fill: "none", stroke: "var(--def)", "stroke-width": .25, "stroke-dasharray": ".6 .4"}, layer);
+    const col = p.def ? "var(--def)" : "var(--att)";
+    el("line", {x1: SX(s0.x), y1: SY(s0.y), x2: SX(p.x), y2: SY(p.y), stroke: col, "stroke-width": .3, "stroke-dasharray": ".5 .6", "stroke-linecap": "round"}, layer);
+    el("circle", {cx: SX(s0.x), cy: SY(s0.y), r: 1.05, fill: "none", stroke: col, "stroke-width": .25, "stroke-dasharray": ".5 .5"}, layer);
   }
   // who marks whom (nearest of us within 4 m) and the threat left open
   openThreat(+$("reach").value, true);
@@ -279,7 +277,7 @@ function panel(opts) {
 const LINE_OF = {GK: null, CB: "back", LCB: "back", RCB: "back", LB: "back", RB: "back", LWB: "back", RWB: "back",
                  DM: "mid", LDM: "mid", RDM: "mid", AM: "mid", LM: "mid", RM: "mid",
                  LW: "att", RW: "att", CF: "att", LF: "att", RF: "att"};
-const DASH = {back: "", mid: "1.4 .9", att: ".35 .7"};
+const DASH = {back: "", mid: "", att: ""};
 function drawLines(players, xy, parent) {
   if (!$("lines").checked) return;
   for (const def of [true, false]) for (const line of ["back", "mid", "att"]) {
@@ -307,7 +305,7 @@ function renderReal(f) {
   if (layerR) layerR.remove();
   layerR = el("g", {}, svgR);
   const bx = SX(cur.ball_x), by = SY(34);
-  el("circle", {cx: bx, cy: by, r: 15, fill: "none", stroke: "var(--line)", "stroke-width": .25, "stroke-dasharray": "1 1"}, layerR);
+  el("circle", {cx: bx, cy: by, r: 15, fill: "none", stroke: "var(--line)", "stroke-width": .15, "stroke-opacity": .6}, layerR);
   const rec = realReceiver();
   const at = p => p.xt == null ? [p.x, p.y] : [p.x + (p.xt - p.x) * f, p.y + (p.yt - p.y) * f];
   drawLines(cur.start, at, layerR);
