@@ -1,4 +1,4 @@
-# throwins: how many players to send at a throw-in
+# how many players to send at a throw-in
 
 **Jeff Reuben and Brian Lawrence.** PySport x SkillCorner Analytics Cup 2.0, football. Video: https://youtu.be/drCXjaCVwYg
 
