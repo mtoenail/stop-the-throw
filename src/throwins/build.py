@@ -1,7 +1,9 @@
 """Build one row per throw-in from SkillCorner open data (dynamic events + tracking).
 
 For each throw we find the moment it is released: the last tracking frame, between the
-ball going out and the first touch, where the ball is within 2 m of the touchline.
+ball going out and the first touch, where the ball is within 2 m of the touchline and the
+player nearest the ball (within 2 m) is from the throwing team. Throws with no such frame
+are dropped.
 Positions of all 22 players at that frame are kept, turned so the throwing team attacks +x.
 """
 from __future__ import annotations
@@ -17,6 +19,7 @@ FPS = 10
 WINDOW = 7.0          # seconds after the first touch in which a lost ball counts
 NEAR = 15.0           # metres: "committed" defenders
 TOUCHLINE_GAP = 2.0   # metres from the touchline that counts as the throw spot
+THROWER_GAP = 2.0     # a player of the throwing team must be this close to the ball at release
 LOOKBACK = 2          # seconds before release kept for movement (positions *_before)
 ZONES = [-60, -35, -17.5, 0, 17.5, 35, 60]
 ZONE_NAMES = ["own box", "own third", "own half", "their half", "their third", "their box"]
@@ -72,6 +75,18 @@ def _read_frames(path: Path, wanted: set[int]) -> dict:
     return frames
 
 
+def _thrower_at_ball(frame: dict, team_of: dict, team: int) -> bool:
+    """Is a player of the throwing team, and nobody from the other team, nearest the ball within 2 m?"""
+    bx, by = frame["ball_data"]["x"], frame["ball_data"]["y"]
+    best, best_team = THROWER_GAP, None
+    for p in frame["player_data"]:
+        t = team_of.get(p["player_id"])
+        d = ((p["x"] - bx) ** 2 + (p["y"] - by) ** 2) ** 0.5
+        if t is not None and d < best:
+            best, best_team = d, t
+    return best_team == team
+
+
 def _r(v):
     return None if v is None else round(float(v), 2)
 
@@ -99,7 +114,8 @@ def match_throws(match_dir: Path, tracking_dir: Path) -> tuple[pd.DataFrame, pd.
     rows, pos = [], []
     for c in cands.itertuples():
         near_line = [f for f in range(c.frame_out, c.frame_touch + 1)
-                     if f in frames and abs(frames[f]["ball_data"]["y"]) > half_width - TOUCHLINE_GAP]
+                     if f in frames and abs(frames[f]["ball_data"]["y"]) > half_width - TOUCHLINE_GAP
+                     and _thrower_at_ball(frames[f], team_of, c.thrower_team)]
         if not near_line:
             continue
         rel = max(near_line)

@@ -6,23 +6,22 @@ How many players should we send at a throw-in? Stone, Smith and Barry (2021) stu
 
 ## Method
 
-1. **Throw.** The first player possession after `game_interruption_before` = `throw_in_for` or `throw_in_against`. Release is the last frame, between the ball going out and the first touch, where the ball is within 2 m of the touchline. Every throw is turned so the throwing team attacks left to right.
-2. **Players.** "Committed" means defenders within 15 m of the ball at release. We also measure each attacker's space (distance to the nearest defender) and movement before and during the flight.
+1. **Throw.** The first player possession after `game_interruption_before` = `throw_in_for` or `throw_in_against`. Release is the last frame, between the ball going out and the first touch, where the ball is within 2 m of the touchline and the player nearest it (within 2 m) is from the throwing team. Every throw is turned so the throwing team attacks left to right.
+2. **Players.** "Committed" = defenders within 15 m of the ball at release. "Open threat" = the share of the attackers' threat we leave unmarked: each attacker is weighted by SkillCorner EPV where he stands, may step 1 m to get free, and counts as marked by 1 − exp(−d²/18), d = metres to our nearest outfield player.
 3. **Outcome.** Ball won back: the throw is cut out, or the defending team has the next possession within 7 s of the first touch.
-4. **Camera.** About a quarter of releases happen during broadcast replays. We keep throws where at least half the players are on camera: **501 of 818 throws, 20 matches.**
+4. **Clean throws only.** We drop releases shown during replays (under half the players on camera) and throws whose first touch comes under 0.2 s or over 4 s after release, where events and tracking disagree: **351 of 712 throws, 20 matches.**
 
 ## Results
 
-![Ball won back and throw direction by players committed](figures/figure1_committed.png)
+![Ball won back by players committed and by threat left open](figures/figure1_committed.png)
 
-- **Send five and you win it back nearly two times in three.** With 0 to 2 of our players within 15 m, we won the ball back after 0.22 of throws. With 3 to 4 it was 0.31, and with 5 or more it was **0.63**.
-- **It is not where the throw is or how long it takes.** In a logit controlling for zone and log delay, with errors clustered by match, each extra player adds 0.54 log-odds (p < 0.001). The thrower's own team-mates nearby make no difference (p = 0.31).
-- **It holds on unseen matches.** Testing with 5 folds by match, AUC rises from 0.62 to 0.71 (match bootstrap 90% interval for the gain: 0.05 to 0.14). Same direction in 19 of 20 matches, and for quick and slow throws.
-- **Why: it takes the backward throw away.** With 0 to 2 committed, 0.83 of throws go backwards. With 5 or more, only 0.14 do, and the median throw drops from 12 m to 7 m. The thrower is forced into the short forward throw, the kind Stone et al. found is lost most often.
-- **The exception is near your own goal.** There, throws often go long into the box, and sending players does not help (0.52 with 0 to 2 committed, 0.38 with 5+).
-- **No cost found.** The throwing team had a shot within the window after 0.013 of throws when we sent 5+, against 0.016 when we sent 0 to 2.
-
-**Marking the dangerous men matters too.** We weight each attacker by SkillCorner EPV where he stands, let him step 1 m to get free, and measure the share of that threat we leave open. It predicts ball back on top of the head count (−4.6 log-odds per unit, p < 0.001; held-out AUC 0.73). The two are almost uncorrelated (r = −0.06): crowd the ball *and* mark the threat. Bigger steps (2–3 m) predicted worse. Space at first touch adds nothing beyond positions at release, so the throw is decided before it is taken.
+- **More of us near the ball wins it back.** With 0 to 2 of our players within 15 m we won the ball back after 0.26 of throws, with 3 to 4 after 0.37, with 5 or more after **0.57**.
+- **Marking their dangerous men matters even more.** In the third of throws where we left the least threat open, we won it back 0.53 of the time; in the third where we left the most, 0.21.
+- **Both count, separately.** In a logit with zone and log delay, errors clustered by match: each extra player within 15 m +0.35 log-odds (p = 0.009), open threat −6.2 per unit (p < 0.001). They are barely related (r = −0.14): crowd the ball *and* mark the danger.
+- **It holds on unseen matches.** With 5 folds by match, AUC rises from 0.61 (zone and delay) to 0.71. Match bootstrap 90% interval for the gain: 0.05 to 0.13; open threat alone adds 0.02 to 0.08 over the head count. Won-back throws had less open threat in 18 of 20 matches.
+- **Why crowding works: it takes the backward throw away.** With 0 to 2 committed, 0.74 of throws go backwards; with 5 or more, 0.24, and the median throw drops from 13 m to 8 m. Stone et al. found forward throws are lost far more often.
+- **No cost found.** The throwing team had a shot within the window after 0 of 70 throws when we sent 5+, and 1 of 72 when we sent 0 to 2.
+- **Attackers' step.** Letting attackers step 1 m predicted best held out; 2–3 m predicted worse.
 
 ## The board
 
@@ -62,7 +61,7 @@ Works on any SkillCorner match folder. No data is stored here; keep the board fi
 
 ## Limits
 
-- **Small sample.** 501 throws, one league; every rate shows its count.
+- **Small sample.** 351 clean throws, one league; every rate shows its count. Our first version picked the wrong release frame for about half the throws; fixing it halved the head-count effect, so treat sizes as rough.
 - **Association, not cause.** Teams that send more players may be better in other ways.
 - **The board is a sketch.** Attackers step 1 m and re-pick their target, but do not re-plan their runs. The best shape is the model's best, not a tested plan.
 

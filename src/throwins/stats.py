@@ -13,6 +13,7 @@ import pandas as pd
 from .build import ZONE_NAMES
 
 MIN_ON_CAMERA = 0.5           # share of the 22 players detected at release
+FLIGHT = (0.2, 4.0)           # seconds from release to first touch; outside this the events and tracking disagree
 BINS = [-1, 2, 4, 99]
 BIN_NAMES = ["0-2", "3-4", "5+"]
 
@@ -27,7 +28,7 @@ def load(cache: str | Path, visible_only: bool = True) -> tuple[pd.DataFrame, pd
     throws["quick"] = throws.delay <= 8
     throws["clip"] = throws.apply(lambda r: f"P{r.period} {int(r.minute)}'", axis=1)
     if visible_only:
-        throws = throws[throws.on_camera >= MIN_ON_CAMERA].copy()
+        throws = throws[(throws.on_camera >= MIN_ON_CAMERA) & throws.flight.between(*FLIGHT)].copy()
         positions = positions[positions.event_id.isin(throws.event_id)
                               & positions.match_id.isin(throws.match_id)]
         keys = set(zip(throws.match_id, throws.event_id))
