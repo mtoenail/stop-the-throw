@@ -31,9 +31,9 @@ How many players should we send at a throw-in? Stone, Smith and Barry (2021) fou
 - **Pick a real throw**, filtered by their team.
 - **Drag our players.** The ball-back chance, our players within 15 m, the thrower's likely targets and our team lines (back, midfield, attack, from the roles played that game) update live.
 - **Play both, side by side.** Left: the real throw. Right: ours, where the thrower re-picks his likeliest target and our nearest player closes him down.
-- **Find our best shape, planned against their reaction.** Choose how many players go to the ball, how far they may move, and how close everyone else holds shape. Simulated annealing moves our players (2 m from the thrower, Law 15) to maximise ball back *after* every attacker repositions up to 3 m (the 75th percentile of real attacker movement in the 2 s before a throw) to his most dangerous free spot. Then the attackers visibly react. Scores never go past the best 5% of real throws.
+- **Find our best shape, planned against their reaction.** Choose how many players go to the ball and how far they may move; everyone else holds shape as a graph (players = nodes, neighbours in each line = edges: no swaps, edges stretch at most 4 m, lines never cross). Simulated annealing moves our players (2 m from the thrower, Law 15) to maximise ball back *after* every attacker repositions up to 3 m (the 75th percentile of real attacker movement in the 2 s before a throw) to his most dangerous free spot. Scores never go past the best 5% of real throws.
 
-**Why plan against the reaction.** On 51 test throws, a shape planned with attackers standing still claims 0.74 but falls to 0.33 once they react; the reaction-aware shape holds 0.48, better in all 51. This reaction is a worst case: real attackers' movement before throws does not follow it (direction no better than random), so read 0.48 as a floor.
+**Why plan against the reaction.** On 51 test throws, a shape planned with attackers standing still claims 0.74 but falls to 0.34 once they react; the reaction-aware shape holds 0.47, better in all 51. This reaction is a worst case (real attackers' pre-throw movement does not follow it), so read 0.47 as a floor.
 
 Models:
 

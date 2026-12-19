@@ -107,10 +107,11 @@ $R$ defaults to **3 m**, the 75th percentile of how far real attackers move in t
 - The *N* players nearest the ball (slider, default 3) may move up to *M* m from where they really stood (default 12 m).
 - Everyone else holds shape within *H* m (default 4 m). The goalkeeper does not move.
 - Everyone stays 2 m from the throw (Law 15) and 1.2 m from any other player, on the pitch.
+- **Structure (graph).** Our players are nodes. Within each line (back, midfield, attack, by the role played that match), neighbours across the pitch are linked by edges. For everyone except the players going to the ball: nobody swaps places within his line; each edge may stretch or shrink by at most *E* m (slider "our lines may stretch up to", default 4 m); and the average depth of the lines keeps its order (the back line never ends up ahead of midfield). A move that breaks any of these is rejected.
 
 **Honesty caps:**
 - Pressure is capped at 3.74 and open threat floored at 0.556. These are the 95th and 5th percentiles of real throws, so the board never claims a shape better than the best 5% of throws we have seen. Without the caps the optimiser reported 0.93.
-- On 51 test throws (every 7th), averages after the attackers react: 0.18 for our real shape. A shape planned with attackers standing still claims 0.74 but falls to **0.33** once they react. The reaction-aware shape holds **0.48**, better than the naive shape in 51 of 51.
+- On 51 test throws (every 7th), averages after the attackers react: 0.18 for our real shape. A shape planned with attackers standing still claims 0.74 but falls to **0.34** once they react. The reaction-aware shape holds **0.47**, better than the naive shape in 51 of 51.
 - **This reaction is a worst case, not a forecast.** We checked it against real movement: in the 2 s before release, real attackers' direction is no closer to $c_j^*$ than chance (mean cosine −0.07, 0.22 within 45° v 0.25 for random). Read the reaction-aware score as a floor.
 
 **What the board shows:**
@@ -120,6 +121,7 @@ $R$ defaults to **3 m**, the 75th percentile of how far real attackers move in t
 | Ball back within 7 s | Section 4, for the players as they stand on the pitch now (press "Let them react" to move the attackers); "as it was" is the real shape |
 | Us within 15 m | Committed count |
 | Their threat left open | Section 3 |
+| Shape stretch (avg edge) | Mean change in edge length over all our lines (players going to the ball included) v where we really stood |
 | Back line to midfield, midfield to attack | Gap in metres between the average x of our players in each line, grouped by the role played that match. It is shown as it was and after your changes, and is not part of the objective. |
 | Who they throw to | Section 5 |
 | Space at first touch | Receiver to our nearest player when the simulated ball arrives |

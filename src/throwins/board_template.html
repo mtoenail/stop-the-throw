@@ -77,6 +77,7 @@
       <div class="row muted"><span>as it was <b id="was"></b></span><span>league <b id="league"></b></span></div>
       <div class="row" style="margin-top:8px"><span>Us within 15 m</span><b id="n15"></b></div>
       <div class="row"><span>Their threat left open</span><b id="open"></b></div>
+      <div class="row"><span>Shape stretch (avg edge)</span><b id="stretchm"></b></div>
       <div class="row"><span>Our back line to midfield</span><b id="gap1"></b></div>
       <div class="row"><span>Our midfield to attack</span><b id="gap2"></b></div>
       <div class="row"><span>What happened</span><b id="outcome"></b></div>
@@ -89,6 +90,8 @@
       <input type="range" id="maxmove" min="2" max="25" step="1" value="12">
       <div class="row"><span>everyone else holds shape within</span><b id="holdv"></b></div>
       <input type="range" id="hold" min="0" max="10" step="1" value="4">
+      <div class="row"><span>our lines may stretch up to</span><b id="stretchv"></b></div>
+      <input type="range" id="stretch" min="1" max="10" step="1" value="4">
       <div class="row"><span>they reposition up to</span><b id="movev"></b></div>
       <input type="range" id="amove" min="0" max="6" step="0.5">
       <div class="row"><span>plus a step at the throw</span><b id="stepv"></b></div>
@@ -263,6 +266,7 @@ function panel(opts) {
   $("league").textContent = MODEL.league_ball_back.toFixed(2);
   $("open").textContent = openThreat(+$("reach").value).toFixed(2);
   const g0 = lineGaps(cur.start), g1 = lineGaps(pos), fm = (a, b) => a == null ? "-" : (Math.abs(a - b) < .5 ? `${a.toFixed(0)} m` : `${b.toFixed(0)} \u2192 ${a.toFixed(0)} m`);
+  $("stretchm").textContent = stretch().toFixed(1) + " m";
   $("gap1").textContent = fm(g1[0], g0[0]); $("gap2").textContent = fm(g1[1], g0[1]);
   $("n15").textContent = outfieldDef().filter(d => Math.hypot(d.x - cur.ball_x, d.y - 34) < 15).length;
   $("outcome").textContent = cur.lost ? (cur.intercepted ? "we cut it out" : `won back after ${cur.seconds_to_loss.toFixed(1)} s`) : "they kept it";
@@ -424,6 +428,43 @@ function animateReaction(done) {
   requestAnimationFrame(step);
 }
 
+// ------------------------------------------------------------ our structure (players = nodes, neighbours in a line = edges)
+function structure(ids) {
+  // from where we really stood: for each line, the players sorted across the pitch, edge lengths and line depth
+  const S = {lines: {}, depth: {}};
+  for (const line of ["back", "mid", "att"]) {
+    const ps = cur.start.filter(p => p.def && LINE_OF[p.role] === line && ids.has(p.id)).sort((a, b) => a.y - b.y);
+    S.lines[line] = ps.map(p => p.id);
+    S.lines[line + "_len"] = ps.slice(1).map((p, k) => Math.hypot(p.x - ps[k].x, p.y - ps[k].y));
+    if (ps.length) S.depth[line] = ps.reduce((a, p) => a + p.x, 0) / ps.length;
+  }
+  return S;
+}
+function structureOK(S, E) {
+  const at = id => pos.find(p => p.id === id), depth = {};
+  for (const line of ["back", "mid", "att"]) {
+    const ids = S.lines[line];
+    for (let k = 1; k < ids.length; k++) {
+      const a = at(ids[k - 1]), b = at(ids[k]);
+      if (b.y < a.y) return false;                                                       // no swapping places
+      if (Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - S.lines[line + "_len"][k - 1]) > E) return false;  // edge stretch
+    }
+    if (ids.length) depth[line] = ids.reduce((s, id) => s + at(id).x, 0) / ids.length;
+  }
+  const order = (u, v) => S.depth[u] == null || S.depth[v] == null || Math.sign(depth[u] - depth[v]) === Math.sign(S.depth[u] - S.depth[v]);
+  return order("back", "mid") && order("mid", "att") && order("back", "att");           // lines don't pass each other
+}
+function stretch() {
+  // mean change in edge length across all our lines, v where we really stood
+  const S = structure(new Set(cur.start.filter(p => p.def).map(p => p.id))), at = id => pos.find(p => p.id === id);
+  let tot = 0, n = 0;
+  for (const line of ["back", "mid", "att"]) {
+    const ids = S.lines[line];
+    for (let k = 1; k < ids.length; k++) { const a = at(ids[k - 1]), b = at(ids[k]); tot += Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - S.lines[line + "_len"][k - 1]); n++; }
+  }
+  return n ? tot / n : 0;
+}
+
 // Simulated annealing over our outfield players. Each may move at most `maxmove` m from where
 // he really stood, must stay on the pitch and 2 m from the throw (Law 15). Objective: ball-back chance.
 function bestShape() {
@@ -435,6 +476,8 @@ function bestShape() {
   const order = home.map((h, i) => [Math.hypot(h.x - bx, h.y - by), i]).sort((a, b) => a[0] - b[0]);
   const lim = new Array(movers.length).fill(+$("hold").value);
   order.slice(0, +$("npress").value).forEach(([, i]) => lim[i] = +$("maxmove").value);
+  const pressers = new Set(order.slice(0, +$("npress").value).map(([, i]) => movers[i].id));
+  const S = structure(new Set(movers.filter(p => !pressers.has(p.id)).map(p => p.id))), E = +$("stretch").value;
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
   const place = (p, h, x, y, M) => {
@@ -460,6 +503,7 @@ function bestShape() {
       if (lim[i] === 0) continue;
       place(p, home[i], p.x + gauss() * s, p.y + gauss() * s, lim[i]);
       if (pos.some(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 1.2)) { p.x = ox; p.y = oy; continue; }
+      if (!pressers.has(p.id) && !structureOK(S, E)) { p.x = ox; p.y = oy; continue; }
       const v = score();
       if (v >= cur_ || rnd() < Math.exp((v - cur_) / T)) { cur_ = v; if (v > best) { best = v; bestPos = movers.map(q => [q.x, q.y]); } }
       else { p.x = ox; p.y = oy; }
@@ -498,8 +542,8 @@ $("best").onclick = bestShape;
 $("react").onclick = () => { if (!anim) animateReaction(); };
 $("amove").value = MODEL.attacker_move.p75;
 $("reach").value = MODEL.reach_m;
-const sliders = () => { $("maxv").textContent = $("maxmove").value + " m"; $("holdv").textContent = $("hold").value + " m"; $("npv").textContent = $("npress").value; $("stepv").textContent = (+$("reach").value).toFixed(1) + " m"; $("movev").textContent = (+$("amove").value).toFixed(1) + " m"; };
-$("maxmove").oninput = sliders; $("amove").oninput = sliders; $("hold").oninput = sliders; $("npress").oninput = sliders; $("reach").oninput = () => { sliders(); render(); }; sliders();
+const sliders = () => { $("maxv").textContent = $("maxmove").value + " m"; $("holdv").textContent = $("hold").value + " m"; $("npv").textContent = $("npress").value; $("stepv").textContent = (+$("reach").value).toFixed(1) + " m"; $("movev").textContent = (+$("amove").value).toFixed(1) + " m"; $("stretchv").textContent = $("stretch").value + " m"; };
+$("maxmove").oninput = sliders; $("stretch").oninput = sliders; $("amove").oninput = sliders; $("hold").oninput = sliders; $("npress").oninput = sliders; $("reach").oninput = () => { sliders(); render(); }; sliders();
 $("playreal").onclick = playReal;
 $("playboth").onclick = () => { playReal(); play(); };
 $("lines").onchange = () => { render(); renderReal(0); };
