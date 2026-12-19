@@ -24,7 +24,7 @@ How many players should we send at a throw-in? Stone, Smith and Barry (2021) stu
 
 ## The board
 
-![The throw-in board: drag our players and see the chance change](figures/figure2_board.png)
+![Best shape for one real throw: ball back 0.18 to 0.79](figures/figure2_best_shape.gif)
 
 `throwins-board` writes one HTML page from your copy of the data:
 
