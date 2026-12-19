@@ -56,7 +56,7 @@ Works on any SkillCorner match folder; no data is stored here. Every formula: [d
 
 - **A reusable package.** `throwins` is pip-installable, MIT-licensed and tested. Its functions run on a plain positions table, so any tracking provider can feed them.
 - **DataBallPy.** DataBallPy 0.8.1 cannot yet read SkillCorner data. Next step: contribute a SkillCorner parser and a set-piece features module.
-- **Other restarts.** The same frame-of-release + reaction-aware shape applies to corners, free kicks and goal kicks.
+- **Other restarts.** The same release-frame and reaction-aware approach could extend to corners, free kicks and goal kicks.
 - **Real reactions.** Learn how attackers really move from more matches, replacing the worst-case rule.
 
 ## Limits
