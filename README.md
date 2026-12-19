@@ -7,7 +7,7 @@ How many players should we send at a throw-in? Stone, Smith and Barry (2021) stu
 ## Method
 
 1. **Throw.** The first player possession after `game_interruption_before` = `throw_in_for` or `throw_in_against`. Release is the last frame, between the ball going out and the first touch, where the ball is within 2 m of the touchline and the player nearest it (within 2 m) is from the throwing team. Every throw is turned so the throwing team attacks left to right.
-2. **Players.** "Committed" = defenders within 15 m of the ball at release. "Open threat" = the share of the attackers' threat we leave unmarked: each attacker is weighted by SkillCorner EPV where he stands, may step 1 m to get free, and counts as marked by 1 − exp(−d²/18), d = metres to our nearest outfield player.
+2. **Players.** "Committed" = defenders within 15 m of the ball at release. "Open threat" = the share of the attackers' threat we leave unmarked: each attacker is weighted by SkillCorner EPV where he stands, may step 1 m to get free (2–3 m predicted worse), and counts as marked by 1 − exp(−d²/18), d = metres to our nearest outfield player.
 3. **Outcome.** Ball won back: the throw is cut out, or the defending team has the next possession within 7 s of the first touch.
 4. **Clean throws only.** We drop releases shown during replays (under half the players on camera) and throws whose first touch comes under 0.2 s or over 4 s after release, where events and tracking disagree: **351 of 712 throws, 20 matches.**
 
@@ -21,7 +21,6 @@ How many players should we send at a throw-in? Stone, Smith and Barry (2021) stu
 - **It holds on unseen matches.** With 5 folds by match, AUC rises from 0.61 (zone and delay) to 0.71. Match bootstrap 90% interval for the gain: 0.05 to 0.13; open threat alone adds 0.02 to 0.08 over the head count. Won-back throws had less open threat in 18 of 20 matches.
 - **Why crowding works: it takes the backward throw away.** With 0 to 2 committed, 0.74 of throws go backwards; with 5 or more, 0.24, and the median throw drops from 13 m to 8 m. Stone et al. found forward throws are lost far more often.
 - **No cost found.** The throwing team had a shot within the window after 0 of 70 throws when we sent 5+, and 1 of 72 when we sent 0 to 2.
-- **Attackers' step.** Letting attackers step 1 m predicted best held out; 2–3 m predicted worse.
 
 ## The board
 
@@ -30,7 +29,7 @@ How many players should we send at a throw-in? Stone, Smith and Barry (2021) stu
 `throwins-board` writes one HTML page from your copy of the data:
 
 - **Pick a real throw**, filtered by their team.
-- **Drag our players.** The ball-back chance, our players within 15 m and the thrower's likely targets update live.
+- **Drag our players.** The ball-back chance, our players within 15 m, the thrower's likely targets and our team lines (back, midfield, attack, from the roles played that game) update live.
 - **Play both, side by side.** Left: the real throw, release to first touch. Right: our version, where the thrower re-picks his likeliest target given our new positions, and our nearest player closes him down after the delay on a slider.
 - **Find our best shape.** Choose how many players go to the ball and how far they may move, and how close everyone else holds their shape. Simulated annealing then moves our players, 2 m from the thrower (Law 15) and 1.2 m from anyone, to maximise ball back. Scores never go past the best 5% of real throws.
 

@@ -32,6 +32,7 @@
   .opt { display:grid; grid-template-columns:1fr 70px 38px; gap:8px; align-items:center; margin:5px 0; }
   .opt .b { height:8px; background:var(--att); border-radius:4px; }
   .legend { display:flex; gap:14px; flex-wrap:wrap; color:var(--muted); font-size:12px; margin-top:8px; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
   .legend i { display:inline-block; width:11px; height:11px; border-radius:50%; vertical-align:-1px; margin-right:5px; }
   input[type=range] { width:100%; accent-color:var(--def); }
   .muted { color:var(--muted); }
@@ -48,6 +49,7 @@
   <button id="playreal">Play what happened</button>
   <button id="play">Play our version</button>
   <button id="playboth" class="primary">Play both</button>
+  <label class="muted"><input type="checkbox" id="lines" checked> team lines</label>
 </header>
 <main>
   <div id="pitchwrap">
@@ -62,6 +64,9 @@
       <span><i style="background:transparent;border:2px dashed var(--line)"></i>15 m</span>
       <span><i style="background:transparent;border:2px solid #facc15"></i>open threat</span>
       <span><i style="background:transparent;border:2px dashed var(--def)"></i>where we stood</span>
+      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2"/></svg> back line</span>
+      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2" stroke-dasharray="6 4"/></svg> midfield</span>
+      <span><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#cbd5d0" stroke-width="2" stroke-dasharray="1.5 3"/></svg> attack</span>
     </div>
   </div>
   <aside>
@@ -72,6 +77,8 @@
       <div class="row muted"><span>as it was <b id="was"></b></span><span>league <b id="league"></b></span></div>
       <div class="row" style="margin-top:8px"><span>Us within 15 m</span><b id="n15"></b></div>
       <div class="row"><span>Their threat left open</span><b id="open"></b></div>
+      <div class="row"><span>Our back line to midfield</span><b id="gap1"></b></div>
+      <div class="row"><span>Our midfield to attack</span><b id="gap2"></b></div>
       <div class="row"><span>What happened</span><b id="outcome"></b></div>
     </div>
     <div class="card">
@@ -223,6 +230,7 @@ function render() {
     if (a.open > .004) el("circle", {cx: SX(a.x), cy: SY(a.y), r: 1.6 + 2.4 * Math.sqrt(a.open / .05), fill: "none",
                                       stroke: "#facc15", "stroke-width": .3, "stroke-opacity": Math.min(1, .3 + a.open * 12)}, layer);
   }
+  drawLines(pos, p => [p.x, p.y], layer);
   for (const p of pos) {
     const g = el("g", {transform: `translate(${SX(p.x)},${SY(p.y)})`, style: p.def ? "cursor:grab" : ""}, layer);
     const isThrower = p.id === cur.thrower;
@@ -251,11 +259,34 @@ function panel(opts) {
   $("was").textContent = cur.was.toFixed(2);
   $("league").textContent = MODEL.league_ball_back.toFixed(2);
   $("open").textContent = openThreat(+$("reach").value).toFixed(2);
+  const g0 = lineGaps(cur.start), g1 = lineGaps(pos), fm = (a, b) => a == null ? "-" : (Math.abs(a - b) < .5 ? `${a.toFixed(0)} m` : `${b.toFixed(0)} \u2192 ${a.toFixed(0)} m`);
+  $("gap1").textContent = fm(g1[0], g0[0]); $("gap2").textContent = fm(g1[1], g0[1]);
   $("n15").textContent = outfieldDef().filter(d => Math.hypot(d.x - cur.ball_x, d.y - 34) < 15).length;
   $("outcome").textContent = cur.lost ? (cur.intercepted ? "we cut it out" : `won back after ${cur.seconds_to_loss.toFixed(1)} s`) : "they kept it";
   $("opts").innerHTML = opts.slice(0, 5).map(o =>
     `<div class="opt"><span>${o.a.name} <span class="muted">${o.a.role}</span></span>` +
     `<div class="b" style="width:${Math.max(2, o.p * 70)}px"></div><b>${o.p.toFixed(2)}</b></div>`).join("");
+}
+
+// ------------------------------------------------------------ team lines (from the roles played that game)
+const LINE_OF = {GK: null, CB: "back", LCB: "back", RCB: "back", LB: "back", RB: "back", LWB: "back", RWB: "back",
+                 DM: "mid", LDM: "mid", RDM: "mid", AM: "mid", LM: "mid", RM: "mid",
+                 LW: "att", RW: "att", CF: "att", LF: "att", RF: "att"};
+const DASH = {back: "", mid: "1.4 .9", att: ".35 .7"};
+function drawLines(players, xy, parent) {
+  if (!$("lines").checked) return;
+  for (const def of [true, false]) for (const line of ["back", "mid", "att"]) {
+    const ps = players.filter(p => p.def === def && LINE_OF[p.role] === line).map(xy).sort((a, b) => a[1] - b[1]);
+    if (ps.length < 2) continue;
+    el("polyline", {points: ps.map(([x, y]) => `${SX(x)},${SY(y)}`).join(" "), fill: "none",
+                    stroke: def ? "var(--def)" : "var(--att)", "stroke-width": def ? .45 : .35, "stroke-opacity": def ? .85 : .45,
+                    "stroke-dasharray": DASH[line], "stroke-linejoin": "round"}, parent);
+  }
+}
+function lineGaps(players) {
+  const mean = l => { const v = players.filter(p => p.def && LINE_OF[p.role] === l).map(p => p.x); return v.length ? v.reduce((a, b) => a + b) / v.length : null; };
+  const b = mean("back"), m = mean("mid"), a = mean("att");
+  return [b != null && m != null ? Math.abs(m - b) : null, m != null && a != null ? Math.abs(a - m) : null];
 }
 
 // ------------------------------------------------------------ what really happened
@@ -272,6 +303,7 @@ function renderReal(f) {
   el("circle", {cx: bx, cy: by, r: 15, fill: "none", stroke: "var(--line)", "stroke-width": .25, "stroke-dasharray": "1 1"}, layerR);
   const rec = realReceiver();
   const at = p => p.xt == null ? [p.x, p.y] : [p.x + (p.xt - p.x) * f, p.y + (p.yt - p.y) * f];
+  drawLines(cur.start, at, layerR);
   for (const p of cur.start) {
     const [x, y] = at(p), isThrower = p.id === cur.thrower;
     const g = el("g", {transform: `translate(${SX(x)},${SY(y)})`}, layerR);
@@ -423,6 +455,7 @@ const sliders = () => { $("maxv").textContent = $("maxmove").value + " m"; $("ho
 $("maxmove").oninput = sliders; $("hold").oninput = sliders; $("npress").oninput = sliders; $("reach").oninput = () => { sliders(); render(); }; sliders();
 $("playreal").onclick = playReal;
 $("playboth").onclick = () => { playReal(); play(); };
+$("lines").onchange = () => { render(); renderReal(0); };
 $("lag").value = MODEL.flight.marker_lag_s;
 const lagText = () => $("lagv").textContent = (+$("lag").value).toFixed(1) + " s";
 $("lag").oninput = lagText; lagText();
