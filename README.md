@@ -56,12 +56,12 @@ opponent_card(throws, "Sydney FC")   # how they throw, who receives, how they co
 audit(throws, "Sydney FC")           # throws we defended: players sent, what happened
 ```
 
-Works on any SkillCorner match folder. No data is stored here; keep the board file local.
+Works on any SkillCorner match folder; no data is stored here. Every formula: [docs/metrics.md](docs/metrics.md). What the attack does after the throw: [docs/attack_progression.md](docs/attack_progression.md).
 
 ## Limits
 
 - **Small sample.** 351 clean throws, one league; every rate shows its count. Our first version picked the wrong release frame for about half the throws; fixing it halved the head-count effect, so treat sizes as rough.
-- **Association, not cause.** Teams that send more players may be better in other ways.
+- **Association, not cause.**
 - **The board is a sketch.** Attackers step 1 m and re-pick their target, but do not re-plan their runs. The best shape is the model's best, not a tested plan.
 
 ## References

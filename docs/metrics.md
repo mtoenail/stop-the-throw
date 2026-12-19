@@ -1,0 +1,126 @@
+# How the numbers are calculated
+
+All numbers come from 351 clean throw-ins in the 20 SkillCorner A-League 2024/25 open-data matches. Probabilities are shown as decimals (0.43 = 43%). Coefficients are the fitted values printed by `throwins.model.fit_all`, and `throwins-board` writes them to the page.
+
+## 1. The throw
+
+| Term | Definition |
+|---|---|
+| Throw-in | The first `player_possession` after `game_interruption_before` = `throw_in_for` / `throw_in_against`. Thrower team = the possession's team if "for", otherwise the other team. |
+| Release frame | The last tracking frame between the ball going out and the first touch where (a) the ball is within 2 m of the touchline and (b) the player nearest the ball, within 2 m, is from the throwing team. Throws with no such frame are dropped. |
+| Frame of reference | Every throw is turned so the throwing team attacks towards +x and the throw is on the y = +34 touchline. Pitch is 105 × 68 m, centre (0, 0). |
+| Clean throw | At least half the players are detected by the camera at release, and the first touch is 0.2–4 s after release. 351 of 712 throws. |
+| Zone | x of the throw from the thrower's side: own box (< −35), own third (−35 to −17.5), own half, their half, their third, their box (> 35). |
+| Delay | Seconds from the ball going out to release. |
+
+## 2. Ball back (the outcome)
+
+**Ball back = 1** if the defending team cuts out the throw, or has the next player possession within **7 s** of the first touch. Otherwise 0. League rate: **0.39**.
+
+## 3. What the defence controls
+
+**Committed:** our players within 15 m of the throw at release. It is used for the counts in the README.
+
+**Pressure** is a smooth version of "committed", so the board's number moves as you drag a player:
+
+$$\text{pressure} = \sum_{i \in \text{our outfielders}} \exp\!\left(-\frac{d_i^2}{2 \cdot 10^2}\right)$$
+
+Here $d_i$ is the distance in metres from player $i$ to the throw spot. A player on the ball adds 1, a player 10 m away adds 0.61, and a player 20 m away adds 0.14.
+
+**Open threat** is the share of their attacking value that we leave unmarked:
+
+1. Every attacker $j$ (outfield, not the thrower) may step up to **1 m** in 12 directions, or stay where he is, to get free.
+2. At each spot $c$, his value is $\text{EPV}(c) \times \left(1 - e^{-s_c^2 / (2 \cdot 3^2)}\right)$. $\text{EPV}(c)$ is the mean SkillCorner `possession_epv_for_start` in that pitch area: 21 bins along the pitch × 7 bins across, with |y| folded. $s_c$ is the distance to our nearest outfield player. With a defender on top of him (s = 0) the second factor is 0, at 3 m it is 0.39, and at 6 m it is 0.86.
+3. The attacker takes his best spot, and
+
+$$\text{open threat} = \frac{\sum_j \max_c \left[\text{EPV}(c)\left(1 - e^{-s_c^2/18}\right)\right]}{\sum_j \text{EPV}(x_j)}$$
+
+The result runs from 0 (everyone marked) to about 1 (everyone free). In real throws the middle half runs from 0.65 to 0.78. A 1 m step predicted best on unseen matches. With 0 m the held-out AUC was 0.700, with 1 m 0.707, with 2 m 0.697 and with 3 m 0.679.
+
+## 4. The ball-back model
+
+A logistic regression with errors clustered by match:
+
+$$P(\text{ball back}) = \frac{1}{1 + e^{-u}}, \qquad u = \beta_0 + \beta_{\text{zone}} + \beta_d \ln(1 + \text{delay}) + \beta_p\,\text{pressure} + \beta_o\,\text{open threat}$$
+
+| Term | Coefficient | p |
+|---|---|---|
+| constant (own box) | 4.172 | 0.007 |
+| own third | −1.546 | 0.04 |
+| own half | −2.157 | 0.003 |
+| their half | −2.280 | 0.002 |
+| their third | −2.344 | 0.002 |
+| their box | −2.210 | 0.002 |
+| ln(1 + delay) | 0.041 | 0.84 |
+| pressure | **0.708** | < 0.001 |
+| open threat | **−6.349** | < 0.001 |
+
+**How to read it.** One more player close to the ball (+1 pressure) multiplies the odds of winning it back by e^0.708 ≈ 2.0. Cutting open threat by 0.1 multiplies them by e^0.635 ≈ 1.9.
+
+**Checked on matches the model has not seen** (5 folds by match, 10 shuffles):
+
+| Model | AUC |
+|---|---|
+| zone + delay | 0.606 |
+| + committed | 0.652 |
+| + pressure | 0.655 |
+| + pressure + open threat | **0.705** |
+
+Match bootstrap, 90% interval: the full model beats zone + delay by 0.05 to 0.13, and open threat adds 0.02 to 0.08 over pressure alone. Won-back throws had less open threat in 18 of 20 matches.
+
+## 5. Who they throw to
+
+A conditional logit over the thrower's outfield team-mates (about 9 options per throw):
+
+$$P(j) = \frac{e^{v_j}}{\sum_k e^{v_k}}, \qquad v_j = -2.474 \ln(\max(d_j, 1)) + 0.048\,\text{fwd}_j + 0.002\,\text{back}_j + 0.262\,\min(s_j, 10)$$
+
+- $d_j$ is his distance to the throw.
+- $\text{fwd}_j$ and $\text{back}_j$ are the metres he stands ahead of or behind the throw.
+- $s_j$ is his distance to our nearest outfield player.
+
+Every extra metre of space multiplies his chance by e^0.262 ≈ 1.3. On unseen matches the top pick is right 0.43 of the time, against 0.36 without the space term.
+
+## 6. The throw in flight ("Play our version")
+
+- **Ball:** goes to the most likely receiver, taking the real flight time of that throw.
+- **Attackers:** each one keeps 0.73 × his speed over the last 2 s. The receiver also drifts 0.36 m/s away from his nearest defender.
+- **Our nearest player to the receiver:** reacts after the delay on the slider (measured: 0.0 s), runs at 2.5 m/s and stops 1 m short.
+
+These were fitted on 287 real flights. The marker's predicted spot at first touch is off by 2.2 m on average, against 3.4 m if he stood still.
+
+## 7. "Find our best shape" (the optimiser)
+
+**Objective:** maximise $P(\text{ball back})$ from section 4.
+
+**Moves (simulated annealing):**
+- 3 restarts of 2,500 steps.
+- Each step moves one of our outfielders by a random amount, starting at about 6 m and shrinking to 1 m.
+- The temperature starts at 0.03 and is multiplied by 0.998 each step.
+
+**Limits:**
+- The *N* players nearest the ball (slider, default 3) may move up to *M* m from where they really stood (default 12 m).
+- Everyone else holds shape within *H* m (default 4 m). The goalkeeper does not move.
+- Everyone stays 2 m from the throw (Law 15) and 1.2 m from any other player, on the pitch.
+
+**Honesty caps:**
+- Pressure is capped at 3.74 and open threat floored at 0.556. These are the 95th and 5th percentiles of real throws, so the board never claims a shape better than the best 5% of throws we have seen. Without the caps the optimiser reported 0.93.
+- With default settings it averages 0.35 as the players stood and 0.72 at the best shape.
+
+**What the board shows:**
+
+| Metric | Meaning |
+|---|---|
+| Ball back within 7 s | Section 4, for the shape on the pitch; "as it was" is the real shape |
+| Us within 15 m | Committed count |
+| Their threat left open | Section 3 |
+| Back line to midfield, midfield to attack | Gap in metres between the average x of our players in each line, grouped by the role played that match. It is shown as it was and after your changes, and is not part of the objective. |
+| Who they throw to | Section 5 |
+| Space at first touch | Receiver to our nearest player when the simulated ball arrives |
+
+## 8. What we tested and left out
+
+| Idea | Result |
+|---|---|
+| Weight open men by how likely they are to get the throw, not by EPV | No gain (AUC 0.707 v 0.708) |
+| Value they reach if they keep it, as a cost in the objective | Marking does not change it (held-out R² 0.305 v 0.306) |
+| Attackers stepping 2–3 m | Predicted worse (section 3) |
