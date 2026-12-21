@@ -21,7 +21,7 @@ How many players should we send at a throw-in and who should they mark? Stone, S
 - **Both count, separately.** In a logit with location and log delay, errors clustered by match: each extra player within 15 m +0.34 log-odds (p = 0.009), open threat −6.1 per unit (p < 0.001). Barely related (r = −0.14). Crowding wins it after the first touch; marking also stops the throw being completed.
 - **It holds on unseen matches.** With 5 folds by match, AUC rises from 0.61 (location and delay) to 0.70. Gain, match bootstrap 90% interval: 0.04 to 0.12; open threat alone adds 0.02 to 0.08 over the head count. Won-back throws had less open threat in 18 of 20 matches.
 - **Why crowding works: it takes the backward throw away**, as Stone et al. proposed. With 0 to 2 committed, 0.68 of throws go backwards; with 5 or more, 0.11. We won back 0.11 of backward throws, 0.38 of lateral, 0.66 of forwards. Add direction to the logit and the head-count effect disappears (+0.36 to +0.10, p = 0.52); open threat stays (−4.7, p < 0.001).
-- **No cost found.** They shot after 0 of 70 throws when we sent 5+, 1 of 72 when we sent 0 to 2.
+- **No cost found.** They shot after 0 of 70 throws when we sent 5+, 1 of 72 when we sent 0 to 2. This is largely due to the small sample size of the matches and can definitely vary.
 
 ## The board
 
@@ -32,6 +32,8 @@ How many players should we send at a throw-in and who should they mark? Stone, S
 - **Drag our players.** Everything updates live.
 - **Play both.** The real throw beside ours, where the thrower re-picks his likeliest target.
 - **Find our best shape, planned against their reaction.** Choose how many players go to the ball and how far they may move; everyone else holds shape as a graph (players = nodes, neighbours in each line = edges: no swaps, edges stretch at most 4 m, lines never cross). Simulated annealing moves our players (2 m from the thrower, Law 15) to maximise ball back *after* every attacker repositions up to 3 m (75th percentile of real pre-throw movement) to his most dangerous free spot. Scores never go past the best 5% of real throws.
+
+Simulated annealing also enables us to optimize player positions to minimize the threat(EPV) of the opponent, or any other metric for that matter. Amar Shah's winning submission from last year explained that clearly, so coaches can choose to use the Drag board to either maximize the chance of winning the ball back of minimizing the chance of causing attacking threat to their goal. 
 
 **Why plan against the reaction.** On 51 test throws, a shape planned with attackers standing still claims 0.74 but falls to 0.35 once they react; the reaction-aware shape holds 0.48, better in all 51. This reaction is a worst case (real attackers' pre-throw movement does not follow it), so read 0.48 as a floor.
 
