@@ -21,6 +21,8 @@ How many players should we send at a throw-in and who should they mark? Stone, S
 - **Both count, separately.** In a logit with location and log delay, errors clustered by match: each extra player within 15 m +0.34 log-odds (p = 0.009), open threat −6.1 per unit (p < 0.001). Barely related (r = −0.14). Crowding wins it after the first touch; marking also stops the throw being completed.
 - **It holds on unseen matches.** With 5 folds by match, AUC rises from 0.61 (location and delay) to 0.70. Gain, match bootstrap 90% interval: 0.04 to 0.12; open threat alone adds 0.02 to 0.08 over the head count. Won-back throws had less open threat in 18 of 20 matches.
 - **Why crowding works: it takes the backward throw away**, as Stone et al. proposed. With 0 to 2 committed, 0.68 of throws go backwards; with 5 or more, 0.11. We won back 0.11 of backward throws, 0.38 of lateral, 0.66 of forwards. Add direction to the logit and the head-count effect disappears (+0.36 to +0.10, p = 0.52); open threat stays (−4.7, p < 0.001).
+Crowding could also lead to defensive liabilities if ball isn't won back, so the actual EPV of the players marked must be taken into account, and reducing the attacking threat must also play a key factor, rather than just commiting many players.
+
 - **No cost found.** They shot after 0 of 70 throws when we sent 5+, 1 of 72 when we sent 0 to 2. This is largely due to the small sample size of the matches and can definitely vary.
 
 ## The board
